@@ -267,9 +267,17 @@ const printableTable = (headers, rows, emptyText) => `
     <tbody>${reportRows(rows, emptyText, headers.length)}</tbody>
   </table>`;
 const cashFlowDelta = flow => (Number(flow.inAmount) || 0) - (Number(flow.outAmount) || 0);
+const cashFlowSortTime = flow => {
+  const date = flow.dateTime ? new Date(flow.dateTime) : null;
+  let time = date && !Number.isNaN(date.getTime()) ? date.getTime() : 0;
+  const idTime = String(flow.purchaseId || flow.id || '').match(/BUY-(\d+)/);
+  if (idTime) time = Math.max(time, Number(idTime[1]) || 0);
+  return time;
+};
 const cashFlowsWithBalances = (flows = [], balances = {}) => {
+  const sortedFlows = [...flows].sort((a, b) => cashFlowSortTime(b) - cashFlowSortTime(a) || String(b.id || '').localeCompare(String(a.id || '')));
   const runningAfterByWallet = { ...balances };
-  return flows.map(flow => {
+  return sortedFlows.map(flow => {
     const wallet = flow.wallet || 'cash';
     const balanceAfter = Number(runningAfterByWallet[wallet]) || 0;
     const balanceBefore = balanceAfter - cashFlowDelta(flow);
@@ -2160,7 +2168,7 @@ function exportFinancialReportPdf({ summary, filteredCashFlows, walletGroups, wa
         title: 'Transaksi Uang Masuk & Keluar',
         description: `Menampilkan: ${selectedWallet}.`,
         html: printableTable(
-          ['Tanggal', 'Jenis Transaksi', 'Keterangan', 'Dompet', 'Catatan', 'Saldo Sebelumnya', 'Jumlah Uang', 'Saldo Akhir'],
+          ['Tanggal & Jam', 'Jenis Transaksi', 'Keterangan', 'Dompet', 'Catatan', 'Saldo Sebelumnya', 'Jumlah Uang', 'Saldo Akhir'],
           filteredCashFlows.map(flow => `<tr>
             <td>${escapeHtml(reportDateTimeLabel(flow.dateTime))}</td>
             <td>${escapeHtml(flow.typeLabel || (flow.type === 'income' ? 'Pemasukan' : 'Pengeluaran'))}</td>
@@ -2632,7 +2640,7 @@ function FinancialReportTab({ api, canEdit, isMobile }) {
     ),
     h('div', { style: { ...styles.tableWrap, marginBottom: 22 } }, h('table', { style: styles.table },
       h('thead', null, h('tr', null,
-        !isMobile && h('th', { style: styles.th }, 'Tanggal'),
+        !isMobile && h('th', { style: styles.th }, 'Tanggal & Jam'),
         !isMobile && h('th', { style: styles.th }, 'Jenis'),
         h('th', { style: styles.th }, 'Keterangan'),
         !isMobile && h('th', { style: styles.th }, 'Dompet'),
@@ -2645,12 +2653,12 @@ function FinancialReportTab({ api, canEdit, isMobile }) {
       h('tbody', null,
         filteredCashFlows.length === 0 && h('tr', null, h('td', { colSpan: isMobile ? 3 : 9, style: styles.emptyTableCell }, 'Belum ada transaksi untuk filter ini.')),
         filteredCashFlows.map(flow => h('tr', { key: flow.id, style: styles.tr },
-          !isMobile && h('td', { style: styles.td }, new Date(flow.dateTime).toLocaleDateString('id-ID')),
+          !isMobile && h('td', { style: styles.td }, reportDateTimeLabel(flow.dateTime)),
           !isMobile && h('td', { style: { ...styles.td, color: flow.type === 'income' ? '#15803d' : COLORS.danger, fontWeight: 700 } }, flow.typeLabel || (flow.type === 'income' ? 'Pemasukan' : 'Pengeluaran')),
           h('td', { style: styles.td },
             h('div', { style: styles.mobilePrimaryText }, flow.description || '-'),
             isMobile && h('div', { style: styles.mobileMetaText },
-              new Date(flow.dateTime).toLocaleDateString('id-ID'), ' • ',
+              reportDateTimeLabel(flow.dateTime), ' • ',
               flow.typeLabel || (flow.type === 'income' ? 'Pemasukan' : 'Pengeluaran'), ' • ',
               paymentMethodLabel(flow.wallet)
             ),
