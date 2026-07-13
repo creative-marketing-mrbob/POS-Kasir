@@ -245,6 +245,99 @@ const localDateInputValue = (date = new Date()) => {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return localDate.toISOString().slice(0, 10);
 };
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}[char]));
+const reportDateLabel = value => value ? new Date(value + 'T00:00:00').toLocaleDateString('id-ID', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric'
+}) : '-';
+const reportDateTimeLabel = value => value ? new Date(value).toLocaleString('id-ID') : '-';
+const reportRows = (rows, emptyText, colSpan) => rows.length
+  ? rows.join('')
+  : `<tr><td colspan="${colSpan}" class="empty">${escapeHtml(emptyText)}</td></tr>`;
+const printableTable = (headers, rows, emptyText) => `
+  <table>
+    <thead><tr>${headers.map(header => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead>
+    <tbody>${reportRows(rows, emptyText, headers.length)}</tbody>
+  </table>`;
+const cashFlowDelta = flow => (Number(flow.inAmount) || 0) - (Number(flow.outAmount) || 0);
+const cashFlowsWithBalances = (flows = [], balances = {}) => {
+  const runningAfterByWallet = { ...balances };
+  return flows.map(flow => {
+    const wallet = flow.wallet || 'cash';
+    const balanceAfter = Number(runningAfterByWallet[wallet]) || 0;
+    const balanceBefore = balanceAfter - cashFlowDelta(flow);
+    runningAfterByWallet[wallet] = balanceBefore;
+    return { ...flow, balanceBefore, balanceAfter };
+  });
+};
+const openPrintableReport = ({ title, subtitle, filename, cards = [], sections = [] }) => {
+  const win = window.open('', '_blank');
+  if (!win) {
+    alert('Popup diblokir browser. Izinkan popup dulu untuk download PDF.');
+    return;
+  }
+  const cardHtml = cards.length ? `<h2>Ringkasan</h2><div class="cards">${cards.map(card => `
+    <div class="card"><span>${escapeHtml(card.label)}</span><strong>${escapeHtml(card.value)}</strong></div>
+  `).join('')}</div>` : '';
+  const sectionHtml = sections.map(section => `
+    <section>
+      <h2>${escapeHtml(section.title)}</h2>
+      ${section.description ? `<p class="section-desc">${escapeHtml(section.description)}</p>` : ''}
+      ${section.html}
+    </section>
+  `).join('');
+  win.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>${escapeHtml(filename)}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 0; font-size: 11px; }
+  header { border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  h2 { margin: 18px 0 8px; font-size: 14px; }
+  .meta, .section-desc { color: #475569; margin: 0; line-height: 1.45; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px; min-height: 54px; }
+  .card span { display: block; color: #64748b; font-size: 10px; margin-bottom: 6px; }
+  .card strong { display: block; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; break-inside: auto; }
+  tr { break-inside: avoid; break-after: auto; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 700; }
+  .num { text-align: right; white-space: nowrap; }
+  .empty { text-align: center; color: #64748b; padding: 14px; }
+  .small { color: #64748b; font-size: 10px; line-height: 1.45; margin-top: 3px; }
+  @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <header>
+    <h1>${escapeHtml(title)}</h1>
+    <p class="meta">${escapeHtml(subtitle)}</p>
+    <p class="meta">Dicetak: ${escapeHtml(new Date().toLocaleString('id-ID'))}</p>
+  </header>
+  ${cardHtml}
+  ${sectionHtml}
+  <script>
+    window.onload = function() {
+      document.title = ${JSON.stringify(filename)};
+      setTimeout(function() { window.print(); }, 250);
+    };
+  <\/script>
+</body>
+</html>`);
+  win.document.close();
+};
 const STORAGE_KEY_URL = 'pos_webapp_url';
 const DEFAULT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxnknylCaGY-aCBFEGQDPClpGlIN5Y01gEYbdbVuEyZfS3nFfKlSy9Lsf854Np5OE6U/exec';
 const AUTH_STORAGE_KEY = 'pos_auth_session';
@@ -1969,8 +2062,120 @@ function bundleComponentsText(item, products) {
   if (!Array.isArray(item.components) || item.components.length === 0) return 'Komponen belum tercatat';
   return item.components.map(comp => {
     const product = products.find(p => p.ProductID === comp.productId);
-    return (product?.ProductName || comp.productId) + ' ×' + comp.qty;
+    return (product?.ProductName || 'Produk tidak dikenal') + ' ×' + comp.qty;
   }).join(', ');
+}
+
+function exportSalesReportPdf({ summary, txs, productSales, bundleSales, periodText, products, appliedFilter }) {
+  const dateRange = appliedFilter.startDate && appliedFilter.endDate
+    ? `${reportDateLabel(appliedFilter.startDate)} - ${reportDateLabel(appliedFilter.endDate)}`
+    : appliedFilter.startDate
+      ? `Mulai ${reportDateLabel(appliedFilter.startDate)}`
+      : appliedFilter.endDate
+        ? `Sampai ${reportDateLabel(appliedFilter.endDate)}`
+        : 'Semua tanggal';
+  const filename = `laporan-penjualan-${localDateInputValue()}.pdf`;
+  openPrintableReport({
+    title: 'Laporan Penjualan',
+    subtitle: `Periode: ${dateRange}`,
+    filename,
+    cards: [
+      { label: 'Total Cash', value: formatRupiah(summary.totalCash) },
+      { label: 'QRIS Mr.BOB', value: formatRupiah(summary.totalQrisMrBob ?? summary.totalQris ?? 0) },
+      { label: 'QRIS Merchandise', value: formatRupiah(summary.totalQrisMerchandise ?? 0) },
+      { label: 'Grand Total', value: formatRupiah(summary.grandTotal) },
+      { label: 'Jumlah Transaksi', value: summary.transactionCount }
+    ],
+    sections: [
+      {
+        title: 'Produk Terjual',
+        description: `Urutan dari paling laris hingga tidak laku. ${periodText}.`,
+        html: printableTable(
+          ['Nama Produk', 'Jumlah Terjual'],
+          productSales.map(item => `<tr><td>${escapeHtml(item.name)}</td><td class="num">${escapeHtml(item.qty)}</td></tr>`),
+          'Belum ada produk terjual.'
+        )
+      },
+      {
+        title: 'Penjualan Bundling',
+        description: `Jumlah paket bundle terjual. ${periodText}.`,
+        html: printableTable(
+          ['Nama Bundling', 'Jumlah Terjual'],
+          bundleSales.map(item => `<tr><td>${escapeHtml(item.name)}</td><td class="num">${escapeHtml(item.qty)}</td></tr>`),
+          'Belum ada bundling terjual.'
+        )
+      },
+      {
+        title: 'Rincian Transaksi',
+        html: printableTable(
+          ['Tanggal', 'Barang Dibeli', 'Pembayaran', 'Catatan', 'Total Belanja'],
+          txs.map(tx => `<tr>
+            <td>${escapeHtml(reportDateTimeLabel(tx.dateTime))}</td>
+            <td>${(tx.items || []).map(item => `
+              <div>${escapeHtml(item.name || '-')} - ${escapeHtml(item.qty)} item</div>
+              ${item.type === 'bundle' ? `<div class="small">Isi: ${escapeHtml(bundleComponentsText(item, products))}</div>` : ''}
+            `).join('')}</td>
+            <td>${escapeHtml(paymentMethodLabel(tx.paymentMethod))}</td>
+            <td>${escapeHtml(tx.notes || '-')}</td>
+            <td class="num">${escapeHtml(formatRupiah(tx.totalAmount))}</td>
+          </tr>`),
+          'Tidak ada penjualan pada rentang tanggal ini.'
+        )
+      }
+    ]
+  });
+}
+
+function exportFinancialReportPdf({ summary, filteredCashFlows, walletGroups, walletFilter }) {
+  const selectedWallet = walletFilter === 'all'
+    ? 'Semua Dompet'
+    : walletGroups.find(wallet => wallet.id === walletFilter)?.label || 'Dompet dipilih';
+  const filename = `laporan-keuangan-${localDateInputValue()}.pdf`;
+  openPrintableReport({
+    title: 'Laporan Keuangan',
+    subtitle: `Filter dompet: ${selectedWallet}`,
+    filename,
+    cards: [
+      { label: 'Total Akhir Semua Dompet', value: formatRupiah(summary.totalBalance) },
+      ...walletGroups.map(wallet => ({
+        label: `Saldo ${wallet.label}`,
+        value: formatRupiah(summary.balances?.[wallet.id] || 0)
+      }))
+    ],
+    sections: [
+      {
+        title: 'Ringkasan Per Dompet',
+        html: printableTable(
+          ['Dompet', 'Pemasukan', 'Pengeluaran', 'Saldo Akhir'],
+          walletGroups.map(wallet => `<tr>
+            <td>${escapeHtml(wallet.label)}</td>
+            <td class="num">${escapeHtml(formatRupiah(summary.income?.[wallet.id] || 0))}</td>
+            <td class="num">${escapeHtml(formatRupiah(summary.expenses?.[wallet.id] || 0))}</td>
+            <td class="num">${escapeHtml(formatRupiah(summary.balances?.[wallet.id] || 0))}</td>
+          </tr>`),
+          'Belum ada data dompet.'
+        )
+      },
+      {
+        title: 'Transaksi Uang Masuk & Keluar',
+        description: `Menampilkan: ${selectedWallet}.`,
+        html: printableTable(
+          ['Tanggal', 'Jenis Transaksi', 'Keterangan', 'Dompet', 'Catatan', 'Saldo Sebelumnya', 'Jumlah Uang', 'Saldo Akhir'],
+          filteredCashFlows.map(flow => `<tr>
+            <td>${escapeHtml(reportDateTimeLabel(flow.dateTime))}</td>
+            <td>${escapeHtml(flow.typeLabel || (flow.type === 'income' ? 'Pemasukan' : 'Pengeluaran'))}</td>
+            <td>${escapeHtml(flow.description || '-')}</td>
+            <td>${escapeHtml(paymentMethodLabel(flow.wallet))}</td>
+            <td>${escapeHtml(flow.notes || '-')}</td>
+            <td class="num">${escapeHtml(formatRupiah(flow.balanceBefore))}</td>
+            <td class="num">${escapeHtml(formatRupiah(flow.type === 'income' ? flow.inAmount : flow.outAmount))}</td>
+            <td class="num">${escapeHtml(formatRupiah(flow.balanceAfter))}</td>
+          </tr>`),
+          'Belum ada transaksi untuk filter ini.'
+        )
+      }
+    ]
+  });
 }
 
 function TransactionEditModal({ transaction, products, bundles, onClose, onSave }) {
@@ -2128,7 +2333,10 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
   return h('div', null,
     h('div', { style: styles.sectionHeader },
       h('h2', { style: styles.sectionTitle }, 'Laporan Penjualan'),
-      h('button', { onClick: loadSummary, style: styles.secondaryBtn }, h(RefreshCw, { size: 14 }), ' Muat Ulang')
+      h('div', { style: styles.sectionActions },
+        h('button', { onClick: () => exportSalesReportPdf({ summary, txs, productSales, bundleSales, periodText, products, appliedFilter }), style: styles.secondaryBtn }, h(FileChart, { size: 14 }), ' Unduh PDF'),
+        h('button', { onClick: loadSummary, style: styles.secondaryBtn }, h(RefreshCw, { size: 14 }), ' Muat Ulang')
+      )
     ),
     h('div', { style: { ...styles.filterBar, marginBottom: 16 } },
       h('div', null, h('label', { style: styles.formLabel }, 'Dari tanggal'), h('input', { type: 'date', value: startDate, onChange: e => setStartDate(e.target.value), style: styles.formInput })),
@@ -2357,7 +2565,8 @@ function FinancialReportTab({ api, canEdit, isMobile }) {
     { id: 'qris_mrbob', label: 'QRIS Mr.BOB' },
     { id: 'qris_merchandise', label: 'QRIS Merch' }
   ];
-  const filteredCashFlows = (summary.cashFlows || []).filter(flow => walletFilter === 'all' || flow.wallet === walletFilter);
+  const cashFlowsWithBalance = cashFlowsWithBalances(summary.cashFlows || [], summary.balances || {});
+  const filteredCashFlows = cashFlowsWithBalance.filter(flow => walletFilter === 'all' || flow.wallet === walletFilter);
   const purchaseFromFlow = flow => ({
     purchaseId: flow.purchaseId || flow.id,
     dateTime: flow.dateTime,
@@ -2370,7 +2579,10 @@ function FinancialReportTab({ api, canEdit, isMobile }) {
   return h('div', null,
     h('div', { style: styles.sectionHeader },
       h('h2', { style: styles.sectionTitle }, 'Laporan Keuangan'),
-      h('button', { onClick: loadFinance, style: styles.secondaryBtn }, h(RefreshCw, { size: 14 }), ' Muat Ulang')
+      h('div', { style: styles.sectionActions },
+        h('button', { onClick: () => exportFinancialReportPdf({ summary, filteredCashFlows, walletGroups, walletFilter }), style: styles.secondaryBtn }, h(FileChart, { size: 14 }), ' Unduh PDF'),
+        h('button', { onClick: loadFinance, style: styles.secondaryBtn }, h(RefreshCw, { size: 14 }), ' Muat Ulang')
+      )
     ),
     error && h('div', { style: styles.errorBanner }, h(AlertCircle, { size: 16 }), h('span', null, error)),
     h('div', { style: { ...styles.financeWalletGrid, ...(isMobile ? styles.financeWalletGridMobile : {}) } },
@@ -2425,11 +2637,13 @@ function FinancialReportTab({ api, canEdit, isMobile }) {
         h('th', { style: styles.th }, 'Keterangan'),
         !isMobile && h('th', { style: styles.th }, 'Dompet'),
         !isMobile && h('th', { style: styles.th }, 'Catatan'),
+        !isMobile && h('th', { style: styles.th }, 'Saldo Sebelumnya'),
         h('th', { style: styles.th }, 'Jumlah'),
+        !isMobile && h('th', { style: styles.th }, 'Saldo Akhir'),
         h('th', { style: styles.th }, 'Aksi')
       )),
       h('tbody', null,
-        filteredCashFlows.length === 0 && h('tr', null, h('td', { colSpan: isMobile ? 3 : 7, style: styles.emptyTableCell }, 'Belum ada transaksi untuk filter ini.')),
+        filteredCashFlows.length === 0 && h('tr', null, h('td', { colSpan: isMobile ? 3 : 9, style: styles.emptyTableCell }, 'Belum ada transaksi untuk filter ini.')),
         filteredCashFlows.map(flow => h('tr', { key: flow.id, style: styles.tr },
           !isMobile && h('td', { style: styles.td }, new Date(flow.dateTime).toLocaleDateString('id-ID')),
           !isMobile && h('td', { style: { ...styles.td, color: flow.type === 'income' ? '#15803d' : COLORS.danger, fontWeight: 700 } }, flow.typeLabel || (flow.type === 'income' ? 'Pemasukan' : 'Pengeluaran')),
@@ -2440,11 +2654,14 @@ function FinancialReportTab({ api, canEdit, isMobile }) {
               flow.typeLabel || (flow.type === 'income' ? 'Pemasukan' : 'Pengeluaran'), ' • ',
               paymentMethodLabel(flow.wallet)
             ),
+            isMobile && h('div', { style: styles.cashFlowNote }, 'Saldo: ', formatRupiah(flow.balanceBefore), ' → ', formatRupiah(flow.balanceAfter)),
             isMobile && flow.notes && h('div', { style: styles.cashFlowNote }, flow.notes)
           ),
           !isMobile && h('td', { style: styles.td }, paymentMethodLabel(flow.wallet)),
           !isMobile && h('td', { style: styles.td }, flow.notes || '-'),
+          !isMobile && h('td', { style: styles.td }, formatRupiah(flow.balanceBefore)),
           h('td', { style: { ...styles.td, color: flow.type === 'income' ? '#15803d' : COLORS.danger, fontWeight: 800 } }, formatRupiah(flow.type === 'income' ? flow.inAmount : flow.outAmount)),
+          !isMobile && h('td', { style: styles.td }, formatRupiah(flow.balanceAfter)),
           h('td', { style: styles.td }, canEdit && flow.purchaseId ? h('div', { style: styles.tableActions },
             h('button', { onClick: () => setEditingPurchase(purchaseFromFlow(flow)), style: styles.iconBtn, title: 'Edit transaksi' }, h(Edit2, { size: 14 })),
             h('button', { onClick: () => removePurchase(purchaseFromFlow(flow)), style: styles.iconBtnDanger, title: 'Hapus transaksi' }, h(Trash2, { size: 14 }))
@@ -3211,7 +3428,8 @@ const styles = {
   },
   sectionActions: {
     display: 'flex',
-    gap: 8
+    gap: 8,
+    flexWrap: 'wrap'
   },
   sectionDesc: {
     fontSize: 13,
