@@ -2,8 +2,9 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>POS Merchandise Kasir</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Kasir Merchandise</title>
+<script src="./cabang.js"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <style>
@@ -27,6 +28,95 @@
     input, select, textarea { font-size: 16px !important; }
     table { min-width: 0; }
   }
+  :root { --ink:#0f172a; --muted:#526075; --line:#dbe3ec; --soft:#eef2f7; --blue:#1d4ed8; --blue-soft:#eff6ff; --teal:#0f766e; --red:#b91c1c; --nav:0px; }
+  button, input, select, textarea { font-family: inherit; }
+  button { touch-action: manipulation; }
+  .pos-main { max-width: 1320px; margin: 0 auto; padding: 16px 20px 32px; }
+  .pos-header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: #fff; border-bottom: 1px solid var(--line); }
+  .pos-logo { width: 52px; height: 36px; object-fit: contain; }
+  .pos-account { margin-left: auto; min-width: 0; text-align: right; line-height: 1.3; font-size: 13px; }
+  .pos-account strong, .pos-account span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pos-account span { color: var(--muted); font-size: 12px; }
+  .top-nav { display: flex; gap: 4px; }
+  .top-nav button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .top-nav button[aria-current], .bottom-nav button[aria-current] { color: var(--blue); background: var(--blue-soft); }
+  .bottom-nav { position: fixed; inset: auto 0 0; z-index: 25; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .bottom-nav button { flex: 1; min-width: 0; height: 58px; border: 0; background: none; color: var(--muted); font-size: 11.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid transparent; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn:not(:disabled):active, .chip:active, .card-main:active { filter: brightness(.94); }
+  .btn-primary { background: var(--blue); color: #fff; } .btn-teal { background: var(--teal); color: #fff; }
+  .btn-plain { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn-soft { background: var(--blue-soft); color: var(--blue); }
+  .btn-link-danger { background: none; color: var(--red); margin-top: 10px; }
+  .btn-icon { width: 44px; padding: 0; flex-shrink: 0; } .btn-block { width: 100%; } .btn-big { min-height: 50px; font-size: 16px; }
+  .chips { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding: 2px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
+  .chips.wrap { flex-wrap: wrap; margin-bottom: 10px; }
+  .chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; flex-shrink: 0; }
+  .chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .segment { display: flex; gap: 6px; padding: 0 0 12px; }
+  .segment button { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .segment button[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+  .search { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; margin-bottom: 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  .search:focus-within { border-color: var(--blue); } .search input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; font-size: 15px; } .search input:focus { outline: 0; }
+  .field { display: block; margin-bottom: 14px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: left; }
+  .input { display: block; width: 100%; min-height: 46px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 400; } .input:disabled { background: var(--soft); }
+  .input-big { min-height: 58px; font-size: 24px !important; font-weight: 700; text-align: center; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; } .check input { width: 22px; height: 22px; }
+  .muted { margin: 4px 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; } .lead { margin: 0 0 10px; font-size: 16px; line-height: 1.5; }
+  .issue { margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: var(--red); font-size: 13.5px; line-height: 1.45; }
+  .login-note { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--blue-soft); color: var(--blue); font-size: 13.5px; line-height: 1.45; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .kasir { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+  .catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+  .catalog > div:only-child:not(.card) { grid-column: 1 / -1; }
+  .card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .card.picked { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); } .card.empty { opacity: .55; }
+  .card-main { flex: 1; min-height: 108px; padding: 12px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; } .card-main:disabled { cursor: not-allowed; }
+  .card-main:focus-visible { outline-offset: -3px; }
+  .card-name { flex: 1; font-size: 14px; font-weight: 600; line-height: 1.35; } .card-price { font-size: 15px; font-weight: 700; color: var(--blue); }
+  .card-stock { font-size: 12.5px; color: var(--muted); } .card-stock.low { color: var(--red); font-weight: 600; }
+  .tag { align-self: flex-start; padding: 2px 8px; border-radius: 5px; background: #ecfdf5; color: var(--teal); font-size: 11.5px; font-weight: 700; }
+  .stepper { display: inline-flex; align-items: center; gap: 4px; } .card .stepper { display: flex; justify-content: space-between; padding: 0 6px 6px; }
+  .stepper button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 9px; background: var(--blue-soft); color: var(--blue); cursor: pointer; } .stepper button:disabled { opacity: .4; cursor: not-allowed; }
+  .stepper span { min-width: 32px; text-align: center; font-size: 16px; font-weight: 700; }
+  .cart-side { position: sticky; top: 76px; max-height: calc(100vh - 96px); display: flex; flex-direction: column; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  .cart-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 10px; } .cart-head h2 { margin: 0; font-size: 17px; }
+  .cart-side .cart-lines { overflow-y: auto; flex: 1; min-height: 70px; }
+  .cart-line { padding: 10px 0; border-bottom: 1px solid var(--soft); } .cart-line-top, .cart-line-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .cart-line-top { margin-bottom: 8px; font-size: 14px; line-height: 1.35; }
+  .cart-line .field { margin: 10px 0 0; }
+  .cart-foot { padding-top: 12px; } .total { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; font-size: 15px; } .total strong { font-size: 22px; }
+  .cart-bar { position: fixed; inset: auto 0 calc(58px + env(safe-area-inset-bottom)); z-index: 24; display: flex; gap: 10px; padding: 8px 12px; background: #fff; border-top: 1px solid var(--line); }
+  .cart-bar-info { flex: 1; min-width: 0; min-height: 50px; padding: 0 4px; border: 0; background: none; color: var(--ink); text-align: left; } .cart-bar-info span, .cart-bar-info strong { display: block; } .cart-bar-info span { color: var(--muted); font-size: 12.5px; } .cart-bar-info strong { font-size: 19px; } .cart-bar .btn { min-width: 120px; }
+
+  .sheet-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15,23,42,.55); }
+  .sheet { width: 100%; max-width: 460px; max-height: 90vh; max-height: 90dvh; display: flex; flex-direction: column; background: #fff; border-radius: 16px; overflow: hidden; } .sheet:focus { outline: 0; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); } .sheet-head h2 { margin: 0; font-size: 17px; } .sheet-head .btn { border: 0; }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 16px 20px; } .sheet-foot { padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .pay-total { text-align: center; margin-bottom: 14px; color: var(--muted); font-size: 14px; } .pay-total strong { display: block; color: var(--ink); font-size: 36px; line-height: 1.25; }
+  .pay-lines { max-height: 150px; overflow-y: auto; margin-bottom: 16px; padding: 8px 12px; border-radius: 9px; background: #f8fafc; font-size: 13.5px; } .pay-lines > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; } .pay-lines span:last-child { white-space: nowrap; }
+  .pay-label { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .change { display: flex; align-items: center; justify-content: space-between; margin: 12px 0; padding: 12px 14px; border-radius: 9px; background: #ecfdf5; color: #166534; font-size: 14px; } .change strong { font-size: 20px; } .change.short { background: #fef2f2; color: var(--red); }
+  .pay-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; } .btn-pay { flex-direction: column; gap: 2px; min-height: 76px; font-size: 19px; } .btn-pay small { font-size: 12.5px; font-weight: 500; }
+  .done-mark { width: 56px; height: 56px; margin: 4px auto 14px; display: grid; place-items: center; border-radius: 50%; background: #15803d; }
+
+  .bar { display: flex; align-items: flex-start; gap: 10px; } .bar .search { flex: 1; } .bar-actions { display: flex; gap: 8px; }
+  .stock-list { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; } .stock-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; } .stock-row + .stock-row { border-top: 1px solid var(--soft); }
+  .stock-info { flex: 1; min-width: 0; } .stock-info strong, .stock-info span { display: block; line-height: 1.4; } .stock-info strong { font-size: 14.5px; } .stock-info span { color: var(--muted); font-size: 12.5px; }
+  .stock-qty { min-width: 56px; text-align: center; color: #15803d; } .stock-qty strong { display: block; font-size: 20px; line-height: 1.2; } .stock-qty span { color: var(--muted); font-size: 11.5px; } .stock-qty.low strong { color: var(--red); } .stock-actions { display: flex; gap: 8px; }
+  .history { margin: 20px 0; } .history summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; } .history .stock-row { background: #fff; border: 1px solid var(--line); margin-bottom: 6px; border-radius: 9px; } .history .stock-qty strong { font-size: 15px; white-space: nowrap; }
+
+  @media (max-width: 768px) {
+    .pos-header { padding: 6px 10px; gap: 8px; } .pos-account { margin-left: 0; text-align: left; flex: 1; }
+    .pos-main { padding: 12px 10px calc(80px + env(safe-area-inset-bottom)); }
+    .kasir { grid-template-columns: minmax(0, 1fr); } .kasir.has-cart { padding-bottom: 72px; } .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .sheet-overlay { align-items: flex-end; padding: 0; } .sheet { max-width: none; max-height: 92vh; max-height: 92dvh; border-radius: 16px 16px 0 0; }
+    .bar { flex-direction: column; align-items: stretch; gap: 0; } .stock-filter { flex-wrap: wrap; } .cart-lines + .btn { margin-top: 14px; } .bar-actions { margin-bottom: 10px; } .bar-actions .btn { flex: 1; }
+    .stock-row { flex-wrap: wrap; } .stock-info { flex-basis: 60%; } .stock-list .stock-actions { width: 100%; } .stock-actions .btn:not(.btn-icon) { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
 </style>
 </head>
 <body>
@@ -37,7 +127,8 @@ const {
   useState,
   useEffect,
   useMemo,
-  useCallback
+  useCallback,
+  useRef
 } = React;
 
 // ===================================================================
@@ -121,6 +212,7 @@ const FileChart = p => /*#__PURE__*/React.createElement(Icon, {
     d: "M16 17v-7"
   }))
 });
+const Users = p => React.createElement(Icon, { ...p, d: React.createElement('path', { d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' }) });
 const Plus = p => /*#__PURE__*/React.createElement(Icon, {
   ...p,
   d: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
@@ -346,25 +438,48 @@ const openPrintableReport = ({ title, subtitle, filename, cards = [], sections =
 </html>`);
   win.document.close();
 };
-const STORAGE_KEY_URL = 'pos_webapp_url';
-const DEFAULT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxnknylCaGY-aCBFEGQDPClpGlIN5Y01gEYbdbVuEyZfS3nFfKlSy9Lsf854Np5OE6U/exec';
-const AUTH_STORAGE_KEY = 'pos_auth_session';
-const isValidWebAppUrl = url => /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(\?.*)?$/.test(String(url || '').trim());
+// ===================================================================
+// CABANG — tiap cabang punya database sendiri (lihat cabang.js)
+// ===================================================================
+const h = React.createElement;
+const isValidWebAppUrl = url => /^https:\/\/script\.google\.com\/(a\/)?macros\/(s\/)?[^?]+\/exec$/.test(String(url || '').trim());
+const BRANCH = (() => {
+  const config = window.POS_CABANG;
+  if (!config || !config.daftar) return { error: 'File cabang.js tidak ditemukan. Pastikan ikut di-upload di folder yang sama dengan index.html.' };
+  const slug = (new URLSearchParams(window.location.search).get('cabang') || config.utama || '').trim().toLowerCase();
+  const branch = Object.prototype.hasOwnProperty.call(config.daftar, slug) ? config.daftar[slug] : null;
+  if (!branch) return { error: 'Cabang "' + slug + '" belum terdaftar di cabang.js. Periksa lagi alamatnya.' };
+  const url = String(branch.url || '').trim();
+  if (!isValidWebAppUrl(url)) return { error: 'URL Apps Script cabang ' + branch.nama + ' belum benar. URL harus berakhir /exec.' };
+  const twin = Object.keys(config.daftar).find(key => key !== slug && String(config.daftar[key].url || '').trim() === url);
+  if (twin) return { error: 'Cabang ' + branch.nama + ' dan ' + config.daftar[twin].nama + ' memakai URL yang sama, jadi datanya akan tercampur. Beri tiap cabang Apps Script sendiri.' };
+  return { slug, name: branch.nama, url, logo: './' + (branch.logo || 'logo.png') };
+})();
+
+// Penyimpanan di browser, dipisah per cabang.
+const storage = {
+  key: name => 'pos:' + BRANCH.slug + ':' + name,
+  get(name) { try { return JSON.parse(localStorage.getItem(storage.key(name)) || 'null'); } catch (err) { return null; } },
+  set(name, value) {
+    try {
+      if (value === null) localStorage.removeItem(storage.key(name));
+      else localStorage.setItem(storage.key(name), JSON.stringify(value));
+    } catch (err) {}
+  }
+};
+const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+const ROLE_LABELS = { admin: 'Admin', cashier: 'Kasir', guest: 'Tamu' };
+const isHiddenItem = item => item.isHidden === true || item.IsHidden === true || String(item.IsHidden).toUpperCase() === 'TRUE';
+const byName = (a, b) => String(a).localeCompare(String(b), 'id-ID', { sensitivity: 'base' });
 
 function useIsMobile() {
-  const getValue = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches;
-  const [isMobile, setIsMobile] = useState(getValue);
+  const query = '(max-width: 768px)';
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const media = window.matchMedia('(max-width: 768px)');
+    const media = window.matchMedia(query);
     const update = () => setIsMobile(media.matches);
-    update();
-    if (media.addEventListener) media.addEventListener('change', update);
-    else media.addListener(update);
-    return () => {
-      if (media.removeEventListener) media.removeEventListener('change', update);
-      else media.removeListener(update);
-    };
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
   }, []);
   return isMobile;
 }
@@ -372,49 +487,79 @@ function useIsMobile() {
 // ===================================================================
 // API LAYER
 // ===================================================================
-function useApi(webAppUrl, authToken) {
-  const parseResponse = useCallback(async res => {
-    const text = await res.text();
-    let data = null;
-    try { data = text ? JSON.parse(text) : null; } catch (err) {}
-    if (!res.ok) {
-      const looksLikeGoogleDocs = /docs\.google|spreadsheet|Pengolah kata|<!DOCTYPE html/i.test(text);
-      const detail = looksLikeGoogleDocs
-        ? 'URL backend salah. Pakai URL Web App Apps Script yang berakhir /exec, bukan URL Google Sheet/Docs.'
-        : (data?.error || text.slice(0, 160) || res.statusText || 'Tidak ada detail');
-      throw new Error('Gagal menghubungi server (HTTP ' + res.status + '): ' + detail);
-    }
-    if (!data) throw new Error('Server tidak mengirim JSON valid');
-    if (data.error) throw new Error(data.error);
-    return data;
-  }, []);
-  const callGet = useCallback(async (action, params = {}) => {
-    const query = new URLSearchParams({
-      action,
-      authToken,
-      ...params
-    }).toString();
-    const res = await fetch(`${webAppUrl}?${query}`);
-    return parseResponse(res);
-  }, [webAppUrl, authToken, parseResponse]);
-  const callPost = useCallback(async (action, data = {}) => {
-    const res = await fetch(webAppUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8'
-      },
-      body: JSON.stringify({
-        action,
-        data,
-        authToken
+// err.auth      = harus login ulang
+// err.uncertain = tidak ada jawaban pasti, perubahan mungkin sudah tersimpan
+function makeError(message, extra) { return Object.assign(new Error(message), extra); }
+
+async function requestApi(url, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  let text;
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    text = await res.text();
+  } catch (err) {
+    throw makeError('Internet terputus atau server tidak menjawab.', { uncertain: true });
+  } finally { clearTimeout(timer); }
+  let data = null;
+  try { data = JSON.parse(text); } catch (err) {}
+  if (!data) throw makeError('Server tidak menjawab dengan benar. Coba lagi sebentar.', { uncertain: true });
+  if (data.error) {
+    const message = String(data.error).replace(/^(Error|Exception):\s*/, '');
+    if (/AUTH_REQUIRED|SESSION_EXPIRED/.test(message)) throw makeError('Sesi habis. Silakan masuk lagi.', { auth: true });
+    if (/FORBIDDEN/.test(message)) throw makeError('Akun ini tidak punya akses untuk melakukan itu.');
+    throw makeError(message, { priceChanged: message === 'PRICE_CHANGED' });
+  }
+  return data;
+}
+
+function useApi(token, onAuthExpired) {
+  return useMemo(() => {
+    const run = async (url, options) => {
+      try { return await requestApi(url, options); }
+      catch (err) { if (err.auth) onAuthExpired(); throw err; }
+    };
+    return {
+      callGet: (action, params = {}) => run(BRANCH.url + '?' + new URLSearchParams({ action, authToken: token, ...params })),
+      callPost: (action, data = {}, requestId) => run(BRANCH.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, data, authToken: token, requestId })
       })
-    });
-    return parseResponse(res);
-  }, [webAppUrl, authToken, parseResponse]);
-  return useMemo(() => ({
-    callGet,
-    callPost
-  }), [callGet, callPost]);
+    };
+  }, [token, onAuthExpired]);
+}
+
+// ===================================================================
+// KERANJANG
+// Yang disimpan hanya pilihan. Nama, harga, dan stok selalu dari data terbaru.
+// Baris produk: { key, type: 'product', id, qty }
+// Baris paket : { key, type: 'bundle', id, qty: 1, components }
+// ===================================================================
+const unitPriceOf = (item, type, customerType) => Number(type === 'product'
+  ? (customerType === 'karyawan' ? item.PriceKaryawan : item.PriceUmum)
+  : (customerType === 'karyawan' ? item.priceKaryawan : item.priceUmum)) || 0;
+
+function buildCart(cart, products, bundles, customerType) {
+  const lines = cart.map(line => {
+    const item = line.type === 'product' ? products.find(p => p.ProductID === line.id) : bundles.find(b => b.bundleId === line.id);
+    const price = item ? unitPriceOf(item, line.type, customerType) : 0;
+    return { ...line, missing: !item, name: item ? (item.ProductName || item.bundleName) : 'Barang sudah dihapus', price, subtotal: price * line.qty };
+  });
+  const needed = {};
+  cart.forEach(line => (line.type === 'product' ? [{ productId: line.id, qty: 1 }] : line.components)
+    .forEach(comp => { needed[comp.productId] = (needed[comp.productId] || 0) + Number(comp.qty) * line.qty; }));
+  const issues = Object.keys(needed).map(id => {
+    const product = products.find(p => p.ProductID === id);
+    if (!product) return lines.some(line => line.type === 'bundle' && line.components.some(c => c.productId === id)) ? 'Isi paket ada yang sudah dihapus' : 'Ada barang yang sudah dihapus';
+    return Number(product.Stock) < needed[id] ? product.ProductName + ' (perlu ' + needed[id] + ', sisa ' + (Number(product.Stock) || 0) + ')' : null;
+  }).filter(Boolean);
+  if (lines.some(line => line.type === 'bundle' && line.missing)) issues.push('Ada paket yang sudah dihapus');
+  return {
+    lines, needed, issues,
+    total: lines.reduce((sum, line) => sum + line.subtotal, 0),
+    count: lines.reduce((sum, line) => sum + line.qty, 0)
+  };
 }
 
 // ===================================================================
@@ -422,39 +567,34 @@ function useApi(webAppUrl, authToken) {
 // ===================================================================
 function App() {
   const isMobile = useIsMobile();
-  const [webAppUrl, setWebAppUrl] = useState(() => {
-    try {
-      const savedUrl = localStorage.getItem(STORAGE_KEY_URL);
-      if (isValidWebAppUrl(savedUrl)) return savedUrl;
-      localStorage.removeItem(STORAGE_KEY_URL);
-    } catch (err) {}
-    return DEFAULT_WEBAPP_URL;
-  });
-  const [auth, setAuth] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null'); }
-    catch (err) { return null; }
-  });
-  const [urlInput, setUrlInput] = useState('');
-  const [connectError, setConnectError] = useState('');
-  const [connecting, setConnecting] = useState(false);
-  const [activeTab, setActiveTab] = useState(() => auth?.role === 'guest' ? 'laporan-penjualan' : 'kasir');
+  const [auth, setAuth] = useState(() => storage.get('auth'));
+  const [loginNote, setLoginNote] = useState('');
+  const [activeTab, setActiveTab] = useState(() => storage.get('auth')?.role === 'guest' ? 'penjualan' : 'kasir');
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [bundles, setBundles] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [oldBackend, setOldBackend] = useState(false);
   const [globalError, setGlobalError] = useState('');
   const [toast, setToast] = useState(null);
-  const api = useApi(webAppUrl, auth?.token || '');
-  const clearAuth = useCallback(() => {
-    try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (err) {}
+  const [cart, setCart] = useState(() => storage.get('cart') || []);
+  const [customerType, setCustomerType] = useState(() => storage.get('customerType') || 'umum');
+  const toastTimer = useRef(null);
+
+  useEffect(() => { storage.set('cart', cart.length ? cart : null); }, [cart]);
+  useEffect(() => { storage.set('customerType', customerType === 'umum' ? null : customerType); }, [customerType]);
+
+  const onAuthExpired = useCallback(() => {
+    storage.set('auth', null);
+    setLoginNote('Sesi habis, silakan masuk lagi. Keranjang tetap tersimpan.');
     setAuth(null);
   }, []);
+  const api = useApi(auth?.token || '', onAuthExpired);
   const showToast = useCallback((message, type = 'success') => {
-    setToast({
-      message,
-      type
-    });
-    setTimeout(() => setToast(null), 2800);
+    clearTimeout(toastTimer.current);
+    setToast({ message, type });
+    toastTimer.current = setTimeout(() => setToast(null), type === 'error' ? 6000 : 2800);
   }, []);
   const loadAllData = useCallback(async () => {
     setLoading(true);
@@ -464,1204 +604,577 @@ function App() {
       setProducts(data.products || []);
       setCategories(data.categories || []);
       setBundles(data.bundles || []);
+      setOldBackend(!(data.apiVersion >= 2));
+      setLoaded(true);
     } catch (err) {
-      if (String(err.message).includes('AUTH_REQUIRED') || String(err.message).includes('SESSION_EXPIRED')) clearAuth();
-      setGlobalError('Gagal memuat data: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [api, clearAuth]);
-  useEffect(() => {
-    if (webAppUrl && auth) loadAllData();
-  }, [webAppUrl, auth, loadAllData]);
-  useEffect(() => {
-    if (auth?.role === 'guest' && !['laporan-penjualan', 'stok', 'laporan-keuangan'].includes(activeTab)) {
-      setActiveTab('laporan-penjualan');
-    }
-  }, [auth, activeTab]);
-  const handleConnect = async () => {
-    if (!urlInput.trim()) {
-      setConnectError('URL tidak boleh kosong');
-      return;
-    }
-    setConnecting(true);
-    setConnectError('');
-    try {
-      const testUrl = urlInput.trim();
-      if (!isValidWebAppUrl(testUrl)) throw new Error('URL harus Web App Apps Script dan berakhir /exec, bukan URL Google Sheet/Docs.');
-      const res = await fetch(`${testUrl}?action=getAllData`);
-      if (!res.ok) throw new Error('URL tidak bisa diakses');
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      try {
-        localStorage.setItem(STORAGE_KEY_URL, testUrl);
-      } catch (e) {}
-      setWebAppUrl(testUrl);
-    } catch (err) {
-      setConnectError('Gagal terhubung. Pastikan URL benar dan sudah di-deploy sebagai Web App. (' + err.message + ')');
-    } finally {
-      setConnecting(false);
-    }
-  };
-  const handleDisconnect = () => {
-    try {
-      localStorage.removeItem(STORAGE_KEY_URL);
-    } catch (e) {}
-    setWebAppUrl('');
-    setUrlInput('');
-  };
+      if (!err.auth) setGlobalError('Gagal memuat data. ' + err.message);
+    } finally { setLoading(false); }
+  }, [api]);
+  useEffect(() => { if (auth) loadAllData(); }, [auth, loadAllData]);
+
   const handleLogin = data => {
     const nextAuth = { token: data.token, username: data.username, displayName: data.displayName, role: data.role };
-    try { localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth)); } catch (err) {}
-    setActiveTab(data.role === 'guest' ? 'laporan-penjualan' : 'kasir');
+    storage.set('auth', nextAuth);
+    setLoginNote('');
+    setActiveTab(data.role === 'guest' ? 'penjualan' : 'kasir');
     setAuth(nextAuth);
   };
   const handleLogout = async () => {
-    try { await api.callPost('logout', {}); } catch (err) {}
-    clearAuth();
-    setProducts([]); setCategories([]); setBundles([]); setCart([]);
+    if (cart.length && !confirm('Keranjang masih berisi barang. Keluar dan kosongkan keranjang?')) return;
+    api.callPost('logout').catch(() => {});
+    storage.set('auth', null);
+    setAuth(null); setLoaded(false); setCart([]); setCustomerType('umum');
   };
 
-  // ============ Cart state (shared across kasir flow) ============
-  const [cart, setCart] = useState([]); // [{type, id, name, qty, unitPrice, maxStock}]
+  if (!auth) return h(LoginScreen, { onLogin: handleLogin, note: loginNote });
 
-  if (!auth) {
-    return /*#__PURE__*/React.createElement(LoginScreen, { webAppUrl: webAppUrl, onLogin: handleLogin });
-  }
-  if (!webAppUrl) {
-    return /*#__PURE__*/React.createElement(ConnectScreen, {
-      urlInput: urlInput,
-      setUrlInput: setUrlInput,
-      onConnect: handleConnect,
-      connecting: connecting,
-      error: connectError
-    });
-  }
-  return /*#__PURE__*/React.createElement("div", {
-    style: styles.app
-  }, /*#__PURE__*/React.createElement(Header, {
-    activeTab: activeTab,
-    setActiveTab: setActiveTab,
-    auth: auth,
-    onLogout: handleLogout,
-    onRefresh: loadAllData,
-    loading: loading,
-    onDisconnect: handleDisconnect,
-    isMobile: isMobile
-  }), toast && /*#__PURE__*/React.createElement(Toast, {
-    message: toast.message,
-    type: toast.type
-  }), /*#__PURE__*/React.createElement("main", {
-    style: {
-      ...styles.main,
-      ...(isMobile ? styles.mainMobile : {})
-    }
-  }, globalError && /*#__PURE__*/React.createElement("div", {
-    style: styles.errorBanner
-  }, /*#__PURE__*/React.createElement(AlertCircle, {
-    size: 16
-  }), /*#__PURE__*/React.createElement("span", null, globalError)), loading && products.length === 0 ? /*#__PURE__*/React.createElement("div", {
-    style: styles.loadingState
-  }, /*#__PURE__*/React.createElement(Loader2, {
-    size: 28,
-    className: "spin"
-  }), /*#__PURE__*/React.createElement("p", null, "Memuat data...")) : /*#__PURE__*/React.createElement(React.Fragment, null, activeTab === 'kasir' && /*#__PURE__*/React.createElement(KasirTab, {
-    products: products,
-    bundles: bundles,
-    categories: categories,
-    cart: cart,
-    setCart: setCart,
-    api: api,
-    onCheckoutSuccess: () => {
-      showToast('Transaksi berhasil disimpan!');
-      loadAllData();
-    },
-    showToast: showToast,
-    canEdit: auth.role === 'cashier',
-    isMobile: isMobile
-  }), activeTab === 'stok' && /*#__PURE__*/React.createElement(StokTab, {
-    products: products,
-    categories: categories,
-    api: api,
-    onChange: loadAllData,
-    showToast: showToast,
-    canEdit: auth.role === 'cashier',
-    isMobile: isMobile
-  }), activeTab === 'bundling' && /*#__PURE__*/React.createElement(BundlingTab, {
-    bundles: bundles,
-    products: products,
-    api: api,
-    onChange: loadAllData,
-    showToast: showToast,
-    canEdit: auth.role === 'cashier',
-    isMobile: isMobile
-  }), activeTab === 'laporan-penjualan' && /*#__PURE__*/React.createElement(SalesReportTab, {
-    api: api,
-    products: products,
-    bundles: bundles,
-    canEdit: auth.role === 'cashier',
-    isMobile: isMobile
-  }), activeTab === 'laporan-keuangan' && /*#__PURE__*/React.createElement(FinancialReportTab, {
-    api: api,
-    canEdit: auth.role === 'cashier',
-    isMobile: isMobile
-  }))));
+  const isAdmin = auth.role === 'admin';
+  const tabs = [
+    { id: 'kasir', label: 'Kasir', icon: ShoppingCart, roles: ['admin', 'cashier'] },
+    { id: 'stok', label: 'Stok', icon: Package, roles: ['admin', 'cashier', 'guest'] },
+    { id: 'penjualan', label: 'Penjualan', icon: BarChart3, roles: ['admin', 'cashier', 'guest'] },
+    { id: 'keuangan', label: 'Keuangan', icon: FileChart, roles: ['admin', 'guest'] },
+    { id: 'staff', label: 'Staff', icon: Users, roles: ['admin'] }
+  ].filter(tab => tab.roles.includes(auth.role));
+  const common = { api, showToast, isMobile };
+
+  return h('div', { style: styles.app },
+    h(Header, { tabs, activeTab, setActiveTab, auth, onLogout: handleLogout, onRefresh: loadAllData, loading, isMobile }),
+    toast && h(Toast, toast),
+    h('main', { className: 'pos-main' },
+      oldBackend && h('div', { style: styles.errorBanner, role: 'alert' }, h(AlertCircle, { size: 18 }),
+        h('span', null, 'Apps Script cabang ini masih versi lama, jadi sebagian fitur belum jalan. Pasang dulu sesuai PANDUAN.md.')),
+      globalError && h('div', { style: styles.errorBanner, role: 'alert' }, h(AlertCircle, { size: 18 }), h('span', { style: { flex: 1 } }, globalError),
+        h('button', { className: 'btn btn-plain', onClick: loadAllData }, 'Coba lagi')),
+      !loaded ? loading && h('div', { style: styles.loadingState }, h(Loader2, { size: 28, className: 'spin' }), h('p', null, 'Memuat data...'))
+        : h(React.Fragment, null,
+          activeTab === 'kasir' && h(KasirTab, { ...common, products, bundles, categories, cart, setCart, customerType, setCustomerType, oldBackend, reload: loadAllData }),
+          activeTab === 'stok' && h(StokTab, { ...common, products, categories, bundles, onChange: loadAllData, role: auth.role }),
+          activeTab === 'penjualan' && h(SalesReportTab, { ...common, products, bundles, role: auth.role, canEdit: isAdmin, onStockChange: loadAllData }),
+          activeTab === 'keuangan' && h(FinancialReportTab, { api, canEdit: isAdmin, isMobile }),
+          activeTab === 'staff' && h(StaffTab, { api, showToast, me: auth.username }))),
+    isMobile && h('nav', { className: 'bottom-nav', 'aria-label': 'Menu utama' }, tabs.map(tab => h('button', {
+      key: tab.id, onClick: () => { setActiveTab(tab.id); window.scrollTo(0, 0); }, 'aria-current': activeTab === tab.id ? 'page' : undefined
+    }, h(tab.icon, { size: 22 }), tab.label))));
 }
 
-function LoginScreen({ webAppUrl, onLogin }) {
-  const h = React.createElement;
+function MessageScreen({ title, message }) {
+  return h('div', { style: styles.loginScreen }, h('div', { style: styles.loginCard },
+    h('h1', { style: styles.loginTitle }, title), h('p', { style: { ...styles.loginSubtitle, margin: 0, lineHeight: 1.5 } }, message)));
+}
+
+function LoginScreen({ onLogin, note }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const submit = async () => {
-    if (!username.trim() || !password) { setError('Username dan password wajib diisi.'); return; }
-    if (!isValidWebAppUrl(webAppUrl)) { setError('URL backend salah. Pakai URL Web App Apps Script yang berakhir /exec.'); return; }
+  const submit = async e => {
+    e.preventDefault();
+    if (!username.trim() || !password) { setError('Isi username dan password dulu.'); return; }
     setLoading(true); setError('');
     try {
-      const res = await fetch(webAppUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      onLogin(await requestApi(BRANCH.url, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'login', data: { username: username.trim(), password } })
-      });
-      const text = await res.text();
-      let result = null;
-      try { result = text ? JSON.parse(text) : null; } catch (err) {}
-      if (!res.ok) throw new Error('Gagal menghubungi server (HTTP ' + res.status + '): ' + ((result && result.error) || text.slice(0, 160) || res.statusText));
-      if (!result) throw new Error('Server tidak mengirim JSON valid');
-      if (result.error) throw new Error(result.error);
-      onLogin(result);
-    } catch (err) { setError(String(err.message || err).replace('Exception: ', '')); }
-    finally { setLoading(false); }
+      }));
+    } catch (err) { setError(err.message); setLoading(false); }
   };
   return h('div', { style: styles.loginScreen },
-    h('div', { style: styles.loginCard },
-      h('img', { src: './logo.png', alt: 'Logo Mr.BOB', style: styles.loginLogo }),
-      h('h1', { style: styles.loginTitle }, 'POS Merchandise'),
-      h('p', { style: styles.loginSubtitle }, 'Masuk sebagai kasir atau tamu'),
-      h('input', { value: username, onChange: e => setUsername(e.target.value), onKeyDown: e => e.key === 'Enter' && submit(), placeholder: 'Username', autoComplete: 'username', style: styles.connectInput }),
-      h('input', { type: 'password', value: password, onChange: e => setPassword(e.target.value), onKeyDown: e => e.key === 'Enter' && submit(), placeholder: 'Password', autoComplete: 'current-password', style: { ...styles.connectInput, marginTop: 10 } }),
-      error && h('div', { style: styles.connectError }, h(AlertCircle, { size: 14 }), h('span', null, error)),
-      h('button', { onClick: submit, disabled: loading, style: styles.connectButton }, loading ? h(Loader2, { size: 16, className: 'spin' }) : h(Check, { size: 16 }), loading ? 'Memeriksa...' : 'Masuk')
-    )
-  );
+    h('form', { style: styles.loginCard, onSubmit: submit },
+      h('img', { src: BRANCH.logo, alt: 'Logo Mr.BOB', style: styles.loginLogo }),
+      h('h1', { style: styles.loginTitle }, 'Kasir ' + BRANCH.name),
+      note ? h('p', { className: 'login-note', role: 'status' }, note) : h('p', { style: styles.loginSubtitle }, 'Masuk dengan akunmu'),
+      h('label', { className: 'field' }, 'Username',
+        h('input', { className: 'input', value: username, onChange: e => setUsername(e.target.value), autoComplete: 'username', autoCapitalize: 'none', autoCorrect: 'off' })),
+      h('label', { className: 'field' }, 'Password',
+        h('input', { className: 'input', type: 'password', value: password, onChange: e => setPassword(e.target.value), autoComplete: 'current-password' })),
+      error && h('div', { style: styles.connectError, role: 'alert' }, h(AlertCircle, { size: 16 }), h('span', null, error)),
+      h('button', { className: 'btn btn-primary btn-block', disabled: loading }, loading ? 'Memeriksa...' : 'Masuk')));
 }
 
 // ===================================================================
-// CONNECT SCREEN
+// HEADER, TOAST, MODAL
 // ===================================================================
-function ConnectScreen({
-  urlInput,
-  setUrlInput,
-  onConnect,
-  connecting,
-  error
-}) {
-  return /*#__PURE__*/React.createElement("div", {
-    style: styles.connectScreen
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.connectCard
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.connectIcon
-  }, /*#__PURE__*/React.createElement(Link2, {
-    size: 28,
-    color: "#fff"
-  })), /*#__PURE__*/React.createElement("h1", {
-    style: styles.connectTitle
-  }, "POS Merchandise"), /*#__PURE__*/React.createElement("p", {
-    style: styles.connectSubtitle
-  }, "Hubungkan ke Google Sheets kamu dengan memasukkan URL Web App dari Apps Script."), /*#__PURE__*/React.createElement("input", {
-    type: "text",
-    placeholder: "https://script.google.com/macros/s/..../exec",
-    value: urlInput,
-    onChange: e => setUrlInput(e.target.value),
-    onKeyDown: e => e.key === 'Enter' && onConnect(),
-    style: styles.connectInput
-  }), error && /*#__PURE__*/React.createElement("div", {
-    style: styles.connectError
-  }, /*#__PURE__*/React.createElement(AlertCircle, {
-    size: 14
-  }), /*#__PURE__*/React.createElement("span", null, error)), /*#__PURE__*/React.createElement("button", {
-    onClick: onConnect,
-    disabled: connecting,
-    style: styles.connectButton
-  }, connecting ? /*#__PURE__*/React.createElement(Loader2, {
-    size: 16,
-    className: "spin"
-  }) : /*#__PURE__*/React.createElement(Check, {
-    size: 16
-  }), connecting ? 'Menghubungkan...' : 'Hubungkan'), /*#__PURE__*/React.createElement("p", {
-    style: styles.connectHint
-  }, "Belum punya URL Web App? Ikuti panduan setup Google Apps Script yang sudah disediakan untuk membuat backend-nya terlebih dahulu.")));
+function Header({ tabs, activeTab, setActiveTab, auth, onLogout, onRefresh, loading, isMobile }) {
+  return h('header', { className: 'pos-header' },
+    h('img', { src: BRANCH.logo, alt: 'Mr.BOB', className: 'pos-logo' }),
+    !isMobile && h('nav', { className: 'top-nav', 'aria-label': 'Menu utama' }, tabs.map(tab => h('button', {
+      key: tab.id, onClick: () => setActiveTab(tab.id), 'aria-current': activeTab === tab.id ? 'page' : undefined
+    }, h(tab.icon, { size: 18 }), tab.label))),
+    h('div', { className: 'pos-account' }, h('strong', null, BRANCH.name), h('span', null, auth.displayName + ' · ' + (ROLE_LABELS[auth.role] || auth.role))),
+    h('button', { className: 'btn btn-plain btn-icon', onClick: onRefresh, disabled: loading, 'aria-label': 'Muat ulang data', title: 'Muat ulang data' },
+      h(RefreshCw, { size: 18, className: loading ? 'spin' : undefined })),
+    h('button', { className: 'btn btn-plain', onClick: onLogout }, 'Keluar'));
+}
+
+function Toast({ message, type }) {
+  return h('div', { style: { ...styles.toast, ...(type === 'error' ? styles.toastError : {}) }, role: type === 'error' ? 'alert' : 'status' },
+    type === 'error' ? h(AlertCircle, { size: 18 }) : h(Check, { size: 18 }), h('span', null, message));
+}
+
+// Di HP muncul dari bawah, di laptop di tengah.
+function Sheet({ title, onClose, children, footer }) {
+  const ref = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const before = document.activeElement;
+    ref.current.focus();
+    const onKey = e => { if (e.key === 'Escape' && close.current) close.current(); };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; if (before && before.focus) before.focus(); };
+  }, []);
+  return h('div', { className: 'sheet-overlay', onClick: e => { if (e.target === e.currentTarget && onClose) onClose(); } },
+    h('div', { className: 'sheet', role: 'dialog', 'aria-modal': true, 'aria-label': title, tabIndex: -1, ref },
+      h('div', { className: 'sheet-head' }, h('h2', null, title),
+        onClose && h('button', { className: 'btn btn-plain btn-icon', onClick: onClose, 'aria-label': 'Tutup' }, h(X, { size: 20 }))),
+      h('div', { className: 'sheet-body' }, children),
+      footer && h('div', { className: 'sheet-foot' }, footer)));
+}
+
+function Stepper({ name, qty, onMinus, onPlus, plusDisabled }) {
+  return h('div', { className: 'stepper' },
+    h('button', { onClick: onMinus, 'aria-label': 'Kurangi ' + name }, h(Minus, { size: 18 })),
+    h('span', { 'aria-live': 'polite' }, qty),
+    h('button', { onClick: onPlus, disabled: plusDisabled, 'aria-label': 'Tambah ' + name }, h(Plus, { size: 18 })));
 }
 
 // ===================================================================
-// HEADER / NAV
+// KASIR
 // ===================================================================
-function Header({
-  activeTab,
-  setActiveTab,
-  auth,
-  onLogout,
-  isMobile
-}) {
-  const tabs = [{
-    id: 'kasir',
-    label: 'Kasir',
-    icon: ShoppingCart
-  }, {
-    id: 'bundling',
-    label: 'Bundling',
-    icon: Layers
-  }, {
-    id: 'laporan-penjualan',
-    label: 'Penjualan',
-    icon: BarChart3
-  }, {
-    id: 'stok',
-    label: 'Manajemen Stok',
-    icon: Package
-  }, {
-    id: 'laporan-keuangan',
-    label: 'Keuangan',
-    icon: FileChart
-  }];
-  const visibleTabs = auth.role === 'guest'
-    ? tabs
-      .filter(tab => ['laporan-penjualan', 'stok', 'laporan-keuangan'].includes(tab.id))
-    : tabs;
-  const activeTabLabel = visibleTabs.find(tab => tab.id === activeTab)?.label || 'Menu';
-  return /*#__PURE__*/React.createElement("header", {
-    style: styles.header
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.headerTop,
-      ...(isMobile ? styles.headerTopMobile : {})
-    }
-  }, isMobile ? /*#__PURE__*/React.createElement("div", {
-    style: styles.mobileTabSelectWrap
-  }, /*#__PURE__*/React.createElement("select", {
-    value: activeTab,
-    onChange: e => setActiveTab(e.target.value),
-    style: styles.mobileTabSelect,
-    "aria-label": "Pilih tab"
-  }, visibleTabs.map(tab => /*#__PURE__*/React.createElement("option", {
-    key: tab.id,
-    value: tab.id
-  }, tab.label))), /*#__PURE__*/React.createElement("span", {
-    style: styles.mobileHamburger
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.mobileHamburgerLine
-  }), /*#__PURE__*/React.createElement("span", {
-    style: styles.mobileHamburgerLine
-  }), /*#__PURE__*/React.createElement("span", {
-    style: styles.mobileHamburgerLine
-  }))) : /*#__PURE__*/React.createElement("nav", {
-    style: {
-      ...styles.nav,
-      ...(isMobile ? styles.navMobile : {})
-    }
-  }, visibleTabs.map(tab => {
-    const TabIcon = tab.icon;
-    const active = activeTab === tab.id;
-    return /*#__PURE__*/React.createElement("button", {
-      key: tab.id,
-      onClick: () => setActiveTab(tab.id),
-      style: {
-        ...styles.navBtn,
-        ...(isMobile ? styles.navBtnMobile : {}),
-        ...(active ? styles.navBtnActive : {})
-      }
-    }, /*#__PURE__*/React.createElement(TabIcon, {
-      size: 16
-    }), /*#__PURE__*/React.createElement("span", null, tab.label));
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.headerAccount,
-      ...(isMobile ? styles.headerAccountMobile : {})
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.roleBadge
-  }, auth.role === 'cashier' ? 'KASIR' : 'TAMU'), /*#__PURE__*/React.createElement("button", {
-    onClick: onLogout,
-    style: styles.logoutBtn
-  }, "Keluar"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.brand,
-      ...(isMobile ? styles.brandMobile : {})
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      ...styles.brandText,
-      ...(isMobile ? styles.brandTextMobile : {})
-    }
-  }, "Merchandise Kasir"), /*#__PURE__*/React.createElement("img", {
-    src: "./logo.png",
-    alt: "Logo Mr.BOB",
-    style: {
-      ...styles.brandLogo,
-      ...(isMobile ? styles.brandLogoMobile : {})
-    }
-  })))))
-}
-
-// ===================================================================
-// TOAST
-// ===================================================================
-function Toast({
-  message,
-  type
-}) {
-  return /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.toast,
-      ...(type === 'error' ? styles.toastError : {})
-    }
-  }, type === 'error' ? /*#__PURE__*/React.createElement(AlertCircle, {
-    size: 16
-  }) : /*#__PURE__*/React.createElement(Check, {
-    size: 16
-  }), /*#__PURE__*/React.createElement("span", null, message));
-}
-
-// ===================================================================
-// KASIR TAB
-// ===================================================================
-function KasirTab({
-  products,
-  bundles,
-  categories,
-  cart,
-  setCart,
-  api,
-  onCheckoutSuccess,
-  showToast,
-  canEdit,
-  isMobile
-}) {
+function KasirTab({ products, bundles, categories, cart, setCart, customerType, setCustomerType, api, reload, oldBackend, showToast, isMobile }) {
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [viewType, setViewType] = useState('produk'); // produk | bundle
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const catalog = viewType === 'produk' ? products : bundles;
-  const filtered = useMemo(() => {
-    return catalog.filter(item => {
-      const name = viewType === 'produk' ? item.ProductName : item.bundleName;
-      const matchSearch = (name || '').toLowerCase().includes(search.toLowerCase());
-      const matchCategory = viewType === 'bundle' || categoryFilter === 'all' || item.CategoryID === categoryFilter;
-      return matchSearch && matchCategory;
-    }).sort((a, b) => {
-      const nameA = viewType === 'produk' ? a.ProductName : a.bundleName;
-      const nameB = viewType === 'produk' ? b.ProductName : b.bundleName;
-      return (nameA || '').localeCompare(nameB || '', 'id-ID', { sensitivity: 'base' });
-    });
-  }, [catalog, search, categoryFilter, viewType]);
-  const addToCart = (item, type) => {
-    const id = type === 'product' ? item.ProductID : item.bundleId;
-    const name = type === 'product' ? item.ProductName : item.bundleName;
-    const stock = type === 'product' ? Number(item.Stock) : null;
-    setCart(prev => {
-      const existing = prev.find(c => c.id === id && c.type === type);
-      if (existing) {
-        if (stock !== null && existing.qty >= stock) {
-          showToast('Stok tidak cukup', 'error');
-          return prev;
-        }
-        return prev.map(c => c.id === id && c.type === type ? {
-          ...c,
-          qty: c.qty + 1
-        } : c);
-      }
-      if (stock !== null && stock <= 0) {
-        showToast('Stok habis', 'error');
-        return prev;
-      }
-      return [...prev, {
-        type,
-        id,
-        name,
-        qty: 1,
-        priceUmum: Number(item.PriceUmum ?? item.priceUmum),
-        priceKaryawan: Number(item.PriceKaryawan ?? item.priceKaryawan),
-        maxStock: stock
-      }];
-    });
-  };
-  return /*#__PURE__*/React.createElement("div", {
-    style: isMobile ? styles.mobileBottomSafe : null
-  }, !canEdit && /*#__PURE__*/React.createElement("div", {
-    style: styles.readOnlyBanner
-  }, "Mode tamu: katalog hanya dapat dilihat."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.kasirLayout,
-      ...(isMobile ? styles.kasirLayoutMobile : {})
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.catalogPane
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.toolbar,
-      ...(isMobile ? styles.toolbarMobile : {})
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.searchBox
-  }, /*#__PURE__*/React.createElement(Search, {
-    size: 16,
-    color: "#94a3b8"
-  }), /*#__PURE__*/React.createElement("input", {
-    placeholder: "Cari produk...",
-    value: search,
-    onChange: e => setSearch(e.target.value),
-    style: styles.searchInput
-  })), /*#__PURE__*/React.createElement("div", {
-    style: styles.viewToggle
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setViewType('produk'),
-    style: {
-      ...styles.viewToggleBtn,
-      ...(viewType === 'produk' ? styles.viewToggleBtnActive : {})
-    }
-  }, "Produk"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setViewType('bundle'),
-    style: {
-      ...styles.viewToggleBtn,
-      ...(viewType === 'bundle' ? styles.viewToggleBtnActive : {})
-    }
-  }, "Bundling"))), viewType === 'produk' && /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.categoryChips,
-      ...(isMobile ? styles.categoryChipsMobile : {})
-    }
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setCategoryFilter('all'),
-    style: {
-      ...styles.chip,
-      ...(categoryFilter === 'all' ? styles.chipActive : {})
-    }
-  }, "Semua"), categories.map(c => /*#__PURE__*/React.createElement("button", {
-    key: c.CategoryID,
-    onClick: () => setCategoryFilter(c.CategoryID),
-    style: {
-      ...styles.chip,
-      ...(categoryFilter === c.CategoryID ? styles.chipActive : {})
-    }
-  }, c.CategoryName))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.productGrid,
-      ...(isMobile ? styles.productGridMobile : {})
-    }
-  }, filtered.length === 0 && /*#__PURE__*/React.createElement("div", {
-    style: styles.emptyState
-  }, "Tidak ada ", viewType === 'produk' ? 'produk' : 'paket bundling', "."), filtered.map(item => {
-    const isProduct = viewType === 'produk';
-    const id = isProduct ? item.ProductID : item.bundleId;
-    const name = isProduct ? item.ProductName : item.bundleName;
-    const priceUmum = isProduct ? item.PriceUmum : item.priceUmum;
-    const stock = isProduct ? Number(item.Stock) : null;
-    const outOfStock = isProduct && stock <= 0;
-    return /*#__PURE__*/React.createElement("button", {
-      key: id,
-      onClick: () => canEdit && addToCart(item, isProduct ? 'product' : 'bundle'),
-      disabled: outOfStock,
-      style: {
-        ...styles.productCard,
-        ...(isMobile ? styles.productCardMobile : {}),
-        ...(outOfStock ? styles.productCardDisabled : {})
-      }
-    }, !isProduct && /*#__PURE__*/React.createElement("span", {
-      style: styles.bundleBadge
-    }, "BUNDLE"), /*#__PURE__*/React.createElement("div", {
-      style: styles.productCardName
-    }, name), /*#__PURE__*/React.createElement("div", {
-      style: styles.productCardPrice
-    }, formatRupiah(priceUmum)), isProduct && /*#__PURE__*/React.createElement("div", {
-      style: {
-        ...styles.productCardStock,
-        ...(outOfStock ? {
-          color: '#dc2626'
-        } : {})
-      }
-    }, outOfStock ? 'Stok habis' : `Stok: ${stock}`));
-  }))), /*#__PURE__*/React.createElement(CartPane, {
-    cart: cart,
-    setCart: setCart,
-    onCheckout: () => setCheckoutOpen(true),
-    canEdit: canEdit,
-    isMobile: isMobile
-  })), checkoutOpen && /*#__PURE__*/React.createElement(CheckoutModal, {
-    cart: cart,
-    products: products,
-    bundles: bundles,
-    onClose: () => setCheckoutOpen(false),
-    api: api,
-    onSuccess: () => {
-      setCart([]);
-      setCheckoutOpen(false);
-      onCheckoutSuccess();
-    },
-    showToast: showToast
-  }));
-}
-
-// ===================================================================
-// CART PANE
-// ===================================================================
-function CartPane({
-  cart,
-  setCart,
-  onCheckout,
-  canEdit,
-  isMobile
-}) {
-  const [customerType, setCustomerType] = useState('umum');
-  const updateQty = (id, type, delta) => {
-    setCart(prev => prev.map(c => {
-      if (c.id === id && c.type === type) {
-        const newQty = c.qty + delta;
-        if (c.maxStock !== null && newQty > c.maxStock) return c;
-        return {
-          ...c,
-          qty: Math.max(0, newQty)
-        };
-      }
-      return c;
-    }).filter(c => c.qty > 0));
-  };
-  const removeItem = (id, type) => {
-    setCart(prev => prev.filter(c => !(c.id === id && c.type === type)));
-  };
-  const total = cart.reduce((sum, c) => {
-    const price = customerType === 'karyawan' ? c.priceKaryawan : c.priceUmum;
-    return sum + price * c.qty;
-  }, 0);
-  return /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.cartPane,
-      ...(isMobile ? styles.cartPaneMobile : {})
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.cartHeader
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.cartTitle
-  }, "Keranjang"), /*#__PURE__*/React.createElement("span", {
-    style: styles.cartCount
-  }, cart.length, " item")), /*#__PURE__*/React.createElement("div", {
-    style: styles.customerToggle
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setCustomerType('umum'),
-    style: {
-      ...styles.customerBtn,
-      ...(customerType === 'umum' ? styles.customerBtnActive : {})
-    }
-  }, "Harga Umum"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setCustomerType('karyawan'),
-    style: {
-      ...styles.customerBtn,
-      ...(customerType === 'karyawan' ? styles.customerBtnActiveKaryawan : {})
-    }
-  }, "Harga Karyawan")), /*#__PURE__*/React.createElement("div", {
-    style: styles.cartItems
-  }, cart.length === 0 && /*#__PURE__*/React.createElement("div", {
-    style: styles.emptyState
-  }, "Keranjang masih kosong."), cart.map(c => {
-    const price = customerType === 'karyawan' ? c.priceKaryawan : c.priceUmum;
-    return /*#__PURE__*/React.createElement("div", {
-      key: `${c.type}-${c.id}`,
-      style: styles.cartItem
-    }, /*#__PURE__*/React.createElement("div", {
-      style: styles.cartItemTop
-    }, /*#__PURE__*/React.createElement("span", {
-      style: styles.cartItemName
-    }, c.type === 'bundle' && /*#__PURE__*/React.createElement(Layers, {
-      size: 12,
-      style: {
-        marginRight: 4
-      }
-    }), c.name), /*#__PURE__*/React.createElement("button", {
-      onClick: () => removeItem(c.id, c.type),
-      style: styles.cartItemRemove
-    }, /*#__PURE__*/React.createElement(X, {
-      size: 14
-    }))), /*#__PURE__*/React.createElement("div", {
-      style: styles.cartItemBottom
-    }, /*#__PURE__*/React.createElement("div", {
-      style: styles.qtyControl
-    }, /*#__PURE__*/React.createElement("button", {
-      onClick: () => updateQty(c.id, c.type, -1),
-      style: styles.qtyBtn
-    }, /*#__PURE__*/React.createElement(Minus, {
-      size: 12
-    })), /*#__PURE__*/React.createElement("span", {
-      style: styles.qtyValue
-    }, c.qty), /*#__PURE__*/React.createElement("button", {
-      onClick: () => updateQty(c.id, c.type, 1),
-      style: styles.qtyBtn
-    }, /*#__PURE__*/React.createElement(Plus, {
-      size: 12
-    }))), /*#__PURE__*/React.createElement("span", {
-      style: styles.cartItemPrice
-    }, formatRupiah(price * c.qty))));
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.cartFooter,
-      ...(isMobile ? styles.cartFooterMobile : {})
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.cartTotalRow
-  }, /*#__PURE__*/React.createElement("span", null, "Total"), /*#__PURE__*/React.createElement("span", {
-    style: styles.cartTotalValue
-  }, formatRupiah(total))), /*#__PURE__*/React.createElement("button", {
-    onClick: onCheckout,
-    disabled: cart.length === 0 || !canEdit,
-    style: {
-      ...styles.checkoutBtn,
-      ...(cart.length === 0 || !canEdit ? styles.checkoutBtnDisabled : {})
-    }
-  }, "Lanjut ke Pembayaran")));
-}
-
-// ===================================================================
-// CHECKOUT MODAL — edit produk dulu, lalu pilih payment
-// ===================================================================
-function BundleSwapEditor({ item, cartIndex, products, onChange }) {
-  const h = React.createElement;
-  const sortedProducts = [...products].sort((a, b) => String(a.ProductName).localeCompare(String(b.ProductName), 'id-ID'));
-  return h('div', { style: styles.bundleSwapPanel },
-    h('div', { style: styles.bundleSwapTitle }, 'Custom ', item.name, ' #', item.bundleUnit),
-    item.components.map((comp, componentIndex) => h('div', { key: componentIndex, style: styles.bundleSwapRow },
-      h('span', { style: styles.bundleSwapLabel }, 'Komponen ' + (componentIndex + 1) + ' ×' + comp.qty),
-      h('select', {
-        value: comp.productId,
-        onChange: e => onChange(cartIndex, componentIndex, e.target.value),
-        style: styles.bundleSwapSelect
-      }, sortedProducts.map(product => h('option', {
-        key: product.ProductID,
-        value: product.ProductID,
-        disabled: Number(product.Stock) < Number(comp.qty)
-      }, product.ProductName + ' (stok ' + product.Stock + ')')))
-    ))
-  );
-}
-
-function CheckoutModal({
-  cart: initialCart,
-  products,
-  bundles,
-  onClose,
-  api,
-  onSuccess,
-  showToast
-}) {
-  const calculateBundleMaxStock = components => {
-    const needed = {};
-    (components || []).forEach(comp => {
-      needed[comp.productId] = (needed[comp.productId] || 0) + Number(comp.qty || 0);
-    });
-    const limits = Object.keys(needed).map(productId => {
-      const product = products.find(p => p.ProductID === productId);
-      return product ? Math.floor((Number(product.Stock) || 0) / needed[productId]) : 0;
-    });
-    return limits.length ? Math.min(...limits) : 0;
-  };
-  const [cart, setCart] = useState(() => initialCart.flatMap((item, cartIndex) => {
-    if (item.type !== 'bundle') return item;
-    const bundle = bundles.find(b => b.bundleId === item.id);
-    const baseComponents = item.components || bundle?.components || [];
-    return Array.from({ length: Number(item.qty) || 1 }, (_, unitIndex) => {
-      const components = baseComponents.map(comp => ({ productId: comp.productId, qty: Number(comp.qty) || 1 }));
-      return {
-        ...item,
-        qty: 1,
-        instanceId: `${item.id}-${cartIndex}-${unitIndex}`,
-        bundleUnit: unitIndex + 1,
-        components,
-        maxStock: calculateBundleMaxStock(components)
-      };
-    });
-  }));
-  const [customerType, setCustomerType] = useState('umum');
-  const [step, setStep] = useState('review'); // review | payment
-  const [paymentMethod, setPaymentMethod] = useState(null);
+  const [filter, setFilter] = useState('all'); // all | bundle | CategoryID
+  const [cartOpen, setCartOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  // Pembayaran yang belum dapat jawaban pasti dari server. Tetap ada walau halaman dimuat ulang.
+  const [pending, setPendingState] = useState(() => storage.get('pending'));
+  const setPending = value => { storage.set('pending', value); setPendingState(value); };
   const [processing, setProcessing] = useState(false);
-  const updateBundleComponent = (cartIndex, componentIndex, productId) => {
-    setCart(prev => prev.map((item, index) => {
-      if (index !== cartIndex || item.type !== 'bundle') return item;
-      const components = item.components.map((comp, i) => i === componentIndex ? { ...comp, productId } : comp);
-      return { ...item, components, maxStock: calculateBundleMaxStock(components) };
-    }));
+  const cartInfo = useMemo(() => buildCart(cart, products, bundles, customerType), [cart, products, bundles, customerType]);
+
+  const left = id => (Number(products.find(p => p.ProductID === id)?.Stock) || 0) - (cartInfo.needed[id] || 0);
+  const catalog = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const list = [
+      ...bundles.filter(b => !isHiddenItem(b)).map(b => ({ type: 'bundle', id: b.bundleId, name: b.bundleName, item: b })),
+      ...products.filter(p => !isHiddenItem(p)).map(p => ({ type: 'product', id: p.ProductID, name: p.ProductName, item: p }))
+    ].filter(entry => String(entry.name || '').toLowerCase().includes(term) && (term || filter === 'all' || (filter === 'bundle' ? entry.type === 'bundle' : entry.item.CategoryID === filter)));
+    return list.sort((a, b) => (a.type === b.type ? byName(a.name, b.name) : a.type === 'bundle' ? 1 : -1));
+  }, [products, bundles, search, filter]);
+
+  const add = entry => {
+    if (entry.type === 'product') {
+      if (left(entry.id) <= 0) { showToast('Stok ' + entry.name + ' sudah habis', 'error'); return; }
+      setCart(prev => prev.some(l => l.type === 'product' && l.id === entry.id)
+        ? prev.map(l => l.type === 'product' && l.id === entry.id ? { ...l, qty: l.qty + 1 } : l)
+        : [...prev, { key: newId(), type: 'product', id: entry.id, qty: 1 }]);
+    } else {
+      setCart(prev => [...prev, { key: newId(), type: 'bundle', id: entry.id, qty: 1, components: entry.item.components.map(c => ({ productId: c.productId, qty: Number(c.qty) || 1 })) }]);
+    }
   };
-  const updateQty = (id, type, delta) => {
-    setCart(prev => prev.map(c => {
-      if (c.id === id && c.type === type) {
-        const newQty = c.qty + delta;
-        if (c.maxStock !== null && newQty > c.maxStock) return c;
-        return {
-          ...c,
-          qty: Math.max(0, newQty)
-        };
+  const removeOne = (type, id) => setCart(prev => {
+    const index = prev.map(l => l.type === type && l.id === id).lastIndexOf(true);
+    if (index < 0) return prev;
+    return prev[index].qty > 1 ? prev.map((l, i) => i === index ? { ...l, qty: l.qty - 1 } : l) : prev.filter((_, i) => i !== index);
+  });
+  const removeLine = key => setCart(prev => prev.filter(l => l.key !== key));
+  const swap = (key, index, productId) => setCart(prev => prev.map(l => l.key !== key ? l : { ...l, components: l.components.map((c, i) => i === index ? { ...c, productId } : c) }));
+  const clearCart = () => { if (confirm('Kosongkan keranjang?')) { setCart([]); setCustomerType('umum'); } };
+
+  const finish = (result, payload) => {
+    setReceipt({ totalAmount: payload.data.expectedTotal, paymentMethod: payload.data.paymentMethod, customerType: payload.data.customerType, dateTime: new Date().toISOString(), ...result, lines: payload.lines, savedCart: payload.cart });
+    setPending(null); setPayOpen(false); setCartOpen(false); setCart([]); setCustomerType('umum');
+    reload();
+  };
+  const send = async payload => {
+    setProcessing(true);
+    storage.set('pending', payload); // disimpan sebelum dikirim, jaga-jaga halaman tertutup
+    try {
+      finish(await api.callPost('checkout', payload.data), payload);
+    } catch (err) {
+      if (err.uncertain && oldBackend) { setPending(null); showToast('Koneksi putus. Cek menu Penjualan dulu sebelum mengulang.', 'error'); }
+      else if (err.uncertain || (err.auth && pending)) { setPending(payload); setPayOpen(false); }
+      else {
+        setPending(null);
+        if (err.priceChanged) { showToast('Harga baru saja berubah. Periksa totalnya lagi.', 'error'); reload(); }
+        else if (!err.auth) { showToast(err.message, 'error'); reload(); }
       }
-      return c;
-    }).filter(c => c.qty > 0));
+    } finally { setProcessing(false); }
   };
-  const removeCheckoutItem = (id, type, instanceId) => {
-    setCart(prev => prev.filter(c => instanceId ? c.instanceId !== instanceId : !(c.id === id && c.type === type)));
-  };
-  const total = cart.reduce((sum, c) => {
-    const price = customerType === 'karyawan' ? c.priceKaryawan : c.priceUmum;
-    return sum + price * c.qty;
-  }, 0);
-  const bundleStockIssues = (() => {
-    const needed = {};
-    cart.forEach(item => {
-      if (item.type === 'product') {
-        needed[item.id] = (needed[item.id] || 0) + Number(item.qty || 0);
-      } else if (item.type === 'bundle') {
-        item.components.forEach(comp => {
-          needed[comp.productId] = (needed[comp.productId] || 0) + Number(comp.qty || 0) * Number(item.qty || 0);
-        });
-      }
-    });
-    return Object.keys(needed).filter(productId => {
-      const product = products.find(p => p.ProductID === productId);
-      return !product || Number(product.Stock) < needed[productId];
-    }).map(productId => {
-      const product = products.find(p => p.ProductID === productId);
-      return (product?.ProductName || productId) + ' (perlu ' + needed[productId] + ', stok ' + (product?.Stock || 0) + ')';
-    });
-  })();
-  const hasStockIssue = bundleStockIssues.length > 0;
-  const handlePay = async () => {
-    if (!paymentMethod) return;
+  const pay = (paymentMethod, cashReceived) => send({
+    cart,
+    lines: cartInfo.lines.map(l => ({ name: l.name, qty: l.qty, price: l.price, subtotal: l.subtotal })),
+    data: {
+      clientTxId: newId(), customerType, paymentMethod, cashReceived, expectedTotal: cartInfo.total, notes: '',
+      items: cartInfo.lines.map(l => ({ type: l.type, id: l.id, name: l.name, qty: l.qty, unitPrice: l.price, components: l.components }))
+    }
+  });
+  const cancelPending = async () => {
     setProcessing(true);
     try {
-      const items = cart.map(c => ({
-        type: c.type,
-        id: c.id,
-        name: c.name,
-        qty: c.qty,
-        unitPrice: customerType === 'karyawan' ? c.priceKaryawan : c.priceUmum,
-        components: c.type === 'bundle' ? c.components : undefined
-      }));
-      const result = await api.callPost('checkout', {
-        customerType,
-        paymentMethod,
-        items,
-        notes: ''
-      });
-      if (result.success) {
-        onSuccess();
-      } else {
-        showToast(result.error || 'Checkout gagal', 'error');
-      }
-    } catch (err) {
-      showToast('Checkout gagal: ' + err.message, 'error');
-    } finally {
-      setProcessing(false);
-    }
+      const result = await api.callPost('cancelCheckout', { clientTxId: pending.data.clientTxId });
+      if (result.alreadySaved) finish(result.receipt, pending);
+      else { setPending(null); showToast('Pembayaran dibatalkan. Keranjang masih ada.'); reload(); }
+    } catch (err) { if (!err.auth) showToast(err.message, 'error'); }
+    finally { setProcessing(false); }
   };
-  return /*#__PURE__*/React.createElement("div", {
-    style: styles.modalOverlay
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.modalCard
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.modalHeader
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.modalTitle
-  }, step === 'review' ? 'Periksa Pesanan' : 'Pembayaran'), /*#__PURE__*/React.createElement("button", {
-    onClick: onClose,
-    style: styles.modalClose
-  }, /*#__PURE__*/React.createElement(X, {
-    size: 18
-  }))), step === 'review' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    style: styles.customerToggle
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setCustomerType('umum'),
-    style: {
-      ...styles.customerBtn,
-      ...(customerType === 'umum' ? styles.customerBtnActive : {})
-    }
-  }, "Harga Umum"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setCustomerType('karyawan'),
-    style: {
-      ...styles.customerBtn,
-      ...(customerType === 'karyawan' ? styles.customerBtnActiveKaryawan : {})
-    }
-  }, "Harga Karyawan")), /*#__PURE__*/React.createElement("div", {
-    style: styles.modalBody
-  }, cart.length === 0 && /*#__PURE__*/React.createElement("div", {
-    style: styles.emptyState
-  }, "Keranjang kosong."), cart.map((c, cartIndex) => {
-    const price = customerType === 'karyawan' ? c.priceKaryawan : c.priceUmum;
-    return /*#__PURE__*/React.createElement("div", {
-      key: c.instanceId || `${c.type}-${c.id}`,
-      style: styles.reviewItem
-    }, /*#__PURE__*/React.createElement("div", {
-      style: styles.reviewItemInfo
-    }, /*#__PURE__*/React.createElement("span", {
-      style: styles.cartItemName
-    }, c.type === 'bundle' && /*#__PURE__*/React.createElement(Layers, {
-      size: 12,
-      style: {
-        marginRight: 4
-      }
-    }), c.name), /*#__PURE__*/React.createElement("span", {
-      style: styles.reviewItemUnitPrice
-    }, formatRupiah(price), " / item")), /*#__PURE__*/React.createElement("div", {
-      style: styles.qtyControl
-    }, c.type === 'bundle' ? /*#__PURE__*/React.createElement("span", {
-      style: styles.bundleUnitBadge
-    }, "1 paket") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
-      onClick: () => updateQty(c.id, c.type, -1),
-      style: styles.qtyBtn
-    }, /*#__PURE__*/React.createElement(Minus, {
-      size: 12
-    })), /*#__PURE__*/React.createElement("span", {
-      style: styles.qtyValue
-    }, c.qty), /*#__PURE__*/React.createElement("button", {
-      onClick: () => updateQty(c.id, c.type, 1),
-      style: styles.qtyBtn
-    }, /*#__PURE__*/React.createElement(Plus, {
-      size: 12
-    })))), /*#__PURE__*/React.createElement("span", {
-      style: styles.reviewItemSubtotal
-    }, formatRupiah(price * c.qty)), /*#__PURE__*/React.createElement("button", {
-      onClick: () => removeCheckoutItem(c.id, c.type, c.instanceId),
-      style: styles.cartItemRemove
-    }, /*#__PURE__*/React.createElement(Trash2, {
-      size: 14
-    })), c.type === 'bundle' && /*#__PURE__*/React.createElement(BundleSwapEditor, {
-      item: c,
-      cartIndex: cartIndex,
-      products: products,
-      onChange: updateBundleComponent
-    }));
-  }), bundleStockIssues.length > 0 && /*#__PURE__*/React.createElement("div", {
-    style: styles.bundleStockError
-  }, "Stok pesanan tidak cukup: ", bundleStockIssues.join(', '))), /*#__PURE__*/React.createElement("div", {
-    style: styles.modalFooter
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.cartTotalRow
-  }, /*#__PURE__*/React.createElement("span", null, "Total"), /*#__PURE__*/React.createElement("span", {
-    style: styles.cartTotalValue
-  }, formatRupiah(total))), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setStep('payment'),
-    disabled: cart.length === 0 || hasStockIssue,
-    style: {
-      ...styles.checkoutBtn,
-      ...(cart.length === 0 || hasStockIssue ? styles.checkoutBtnDisabled : {})
-    }
-  }, "Pilih Metode Pembayaran"))), step === 'payment' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    style: styles.modalBody
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.paymentTotalDisplay
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.paymentTotalLabel
-  }, "Total Pembayaran"), /*#__PURE__*/React.createElement("span", {
-    style: styles.paymentTotalValue
-  }, formatRupiah(total))), /*#__PURE__*/React.createElement("div", {
-    style: styles.paymentOptions
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setPaymentMethod('cash'),
-    style: {
-      ...styles.paymentOption,
-      ...(paymentMethod === 'cash' ? styles.paymentOptionActive : {})
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.paymentOptionLabel
-  }, "💵 Cash")), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setPaymentMethod('qris_merchandise'),
-    style: {
-      ...styles.paymentOption,
-      ...(paymentMethod === 'qris_merchandise' ? styles.paymentOptionActive : {})
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.paymentOptionLabel
-  }, "📱 QRIS Merchandise")))), /*#__PURE__*/React.createElement("div", {
-    style: styles.modalFooter
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setStep('review'),
-    style: styles.backBtn
-  }, "Kembali"), /*#__PURE__*/React.createElement("button", {
-    onClick: handlePay,
-    disabled: !paymentMethod || processing,
-    style: {
-      ...styles.checkoutBtn,
-      ...(!paymentMethod || processing ? styles.checkoutBtnDisabled : {})
-    }
-  }, processing ? /*#__PURE__*/React.createElement(Loader2, {
-    size: 16,
-    className: "spin"
-  }) : 'Selesaikan Transaksi')))));
+  const voidReceipt = async () => {
+    if (!confirm('Batalkan transaksi ini? Stok dikembalikan dan barang kembali ke keranjang.')) return;
+    setProcessing(true);
+    try {
+      await api.callPost('voidTransaction', { transactionId: receipt.transactionId });
+      setCart(receipt.savedCart); setCustomerType(receipt.customerType || 'umum'); setReceipt(null);
+      showToast('Transaksi dibatalkan'); reload();
+    } catch (err) { if (!err.auth) showToast(err.message, 'error'); }
+    finally { setProcessing(false); }
+  };
+
+  const cartProps = { cartInfo, products, customerType, setCustomerType, left, add, removeOne, removeLine, swap, clearCart, catalogOf: l => ({ type: l.type, id: l.id, name: l.name, item: bundles.find(b => b.bundleId === l.id) }) };
+  const canPay = cart.length > 0 && cartInfo.issues.length === 0;
+  const openPay = () => { setCartOpen(false); setPayOpen(true); };
+  return h('div', { className: 'kasir' + (isMobile && cart.length ? ' has-cart' : '') },
+    h('section', { 'aria-label': 'Daftar barang' },
+      h('div', { className: 'search' }, h(Search, { size: 18, color: '#64748b' }),
+        h('input', { type: 'search', placeholder: 'Cari barang...', 'aria-label': 'Cari barang', value: search, onChange: e => setSearch(e.target.value) })),
+      h('div', { className: 'chips' }, [{ id: 'all', label: 'Semua' }, ...categories.map(c => ({ id: c.CategoryID, label: c.CategoryName })), ...(bundles.some(b => !isHiddenItem(b)) ? [{ id: 'bundle', label: 'Paket' }] : [])]
+        .map(chip => h('button', { key: chip.id, className: 'chip', 'aria-pressed': filter === chip.id, onClick: () => { setFilter(chip.id); setSearch(''); } }, chip.label))),
+      h('div', { className: 'catalog' },
+        catalog.length === 0 && h('div', { style: styles.emptyState }, 'Barang tidak ditemukan.'),
+        catalog.map(entry => {
+          const qty = cart.filter(l => l.type === entry.type && l.id === entry.id).reduce((sum, l) => sum + l.qty, 0);
+          const isProduct = entry.type === 'product';
+          const rest = isProduct ? left(entry.id) : Math.min(...entry.item.components.map(c => Math.floor(left(c.productId) / (Number(c.qty) || 1))));
+          const soldOut = isProduct && rest <= 0;
+          return h('div', { key: entry.type + entry.id, className: 'card' + (qty ? ' picked' : '') + (soldOut && !qty ? ' empty' : '') },
+            h('button', { className: 'card-main', onClick: () => add(entry), disabled: soldOut, 'aria-label': 'Tambah ' + entry.name + ' ke keranjang' },
+              !isProduct && h('span', { className: 'tag' }, 'Paket'),
+              h('span', { className: 'card-name' }, entry.name),
+              h('span', { className: 'card-price' }, formatRupiah(unitPriceOf(entry.item, entry.type, customerType))),
+              h('span', { className: 'card-stock' + (rest <= 5 ? ' low' : '') }, isProduct ? (rest <= 0 ? 'Stok habis' : 'Sisa ' + rest) : rest > 0 ? 'Sisa ' + rest + ' paket' : 'Isi perlu diganti')),
+            qty > 0 && h(Stepper, { name: entry.name, qty, onMinus: () => removeOne(entry.type, entry.id), onPlus: () => add(entry), plusDisabled: soldOut }));
+        }))),
+    !isMobile && h('aside', { className: 'cart-side', 'aria-label': 'Keranjang' },
+      h(CartView, cartProps),
+      h('div', { className: 'cart-foot' }, h(CartIssues, { cartInfo }),
+        h('div', { className: 'total' }, h('span', null, 'Total'), h('strong', null, formatRupiah(cartInfo.total))),
+        h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !canPay, onClick: openPay }, 'Bayar'))),
+    isMobile && cart.length > 0 && h('div', { className: 'cart-bar' },
+      h('button', { className: 'cart-bar-info', onClick: () => setCartOpen(true), 'aria-label': 'Buka keranjang, ' + cartInfo.count + ' barang' },
+        h('span', null, cartInfo.count + ' barang' + (customerType === 'karyawan' ? ' · Harga Karyawan' : '') + ' · Lihat'), h('strong', null, formatRupiah(cartInfo.total))),
+      h('button', { className: 'btn btn-primary btn-big', onClick: canPay ? openPay : () => setCartOpen(true) }, 'Bayar')),
+    cartOpen && isMobile && h(Sheet, { title: 'Keranjang', onClose: () => setCartOpen(false), footer: h('div', { style: { width: '100%' } }, h(CartIssues, { cartInfo }),
+      h('div', { className: 'total' }, h('span', null, 'Total'), h('strong', null, formatRupiah(cartInfo.total))),
+      h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !canPay, onClick: openPay }, 'Bayar')) }, h(CartView, { ...cartProps, inSheet: true })),
+    payOpen && h(PaySheet, { cartInfo, customerType, processing, onPay: pay, onClose: processing ? null : () => setPayOpen(false) }),
+    pending && !payOpen && !processing && h(Sheet, { title: 'Pembayaran belum pasti tersimpan' },
+      h('p', { className: 'lead' }, 'Koneksi putus saat menyimpan pembayaran ', h('strong', null, formatRupiah(pending.data.expectedTotal)), '.'),
+      h('p', { className: 'muted' }, 'Tekan "Kirim lagi". Kalau ternyata sudah tersimpan, transaksinya tidak akan dobel.'),
+      h('button', { className: 'btn btn-primary btn-block btn-big', onClick: () => send(pending) }, 'Kirim lagi'),
+      h('button', { className: 'btn btn-plain btn-block', style: { marginTop: 8 }, onClick: cancelPending }, 'Pelanggan batal bayar')),
+    processing && !payOpen && h(Sheet, { title: 'Memproses' }, h('div', { style: { ...styles.loadingState, padding: '24px 0' } }, h(Loader2, { size: 28, className: 'spin' }), 'Tunggu sebentar...')),
+    receipt && !processing && h(ReceiptSheet, { receipt, onVoid: voidReceipt, onClose: () => setReceipt(null) }));
+}
+
+function CartIssues({ cartInfo }) {
+  return cartInfo.issues.length > 0 && h('div', { className: 'issue', role: 'alert' }, 'Stok tidak cukup: ' + cartInfo.issues.join(', '));
+}
+
+function CartView({ cartInfo, products, customerType, setCustomerType, left, add, removeOne, removeLine, swap, clearCart, catalogOf, inSheet }) {
+  const [editing, setEditing] = useState(null);
+  const options = [...products].sort((a, b) => byName(a.ProductName, b.ProductName));
+  return h(React.Fragment, null,
+    !inSheet && h('div', { className: 'cart-head' }, h('h2', null, 'Keranjang'), cartInfo.count > 0 && h('button', { className: 'btn btn-plain', onClick: clearCart }, 'Kosongkan')),
+    h('div', { className: 'segment', role: 'group', 'aria-label': 'Jenis harga' },
+      [['umum', 'Harga Umum'], ['karyawan', 'Harga Karyawan']].map(([id, label]) => h('button', { key: id, 'aria-pressed': customerType === id, onClick: () => setCustomerType(id) }, label))),
+    h('div', { className: 'cart-lines' },
+      cartInfo.lines.length === 0 && h('div', { style: styles.emptyState }, 'Klik barang untuk mulai.'),
+      cartInfo.lines.map(line => h('div', { key: line.key, className: 'cart-line' },
+        h('div', { className: 'cart-line-top' }, h('span', null, line.name), h('strong', null, formatRupiah(line.subtotal))),
+        h('div', { className: 'cart-line-bottom' },
+          line.type === 'product' && !line.missing
+            ? h(Stepper, { name: line.name, qty: line.qty, onMinus: () => removeOne('product', line.id), onPlus: () => add(catalogOf(line)), plusDisabled: left(line.id) <= 0 })
+            : line.type === 'bundle' && !line.missing ? h('button', { className: 'btn btn-plain', 'aria-expanded': editing === line.key, onClick: () => setEditing(editing === line.key ? null : line.key) }, editing === line.key ? 'Selesai' : 'Ganti isi') : h('span'),
+          h('button', { className: 'btn btn-plain btn-icon', 'aria-label': 'Hapus ' + line.name, onClick: () => removeLine(line.key) }, h(Trash2, { size: 18 }))),
+        line.type === 'bundle' && (editing === line.key
+          ? line.components.map((comp, index) => h('label', { key: index, className: 'field' }, 'Isi ' + (index + 1) + ' ×' + comp.qty,
+            h('select', { className: 'input', value: comp.productId, onChange: e => swap(line.key, index, e.target.value) },
+              options.filter(p => p.ProductID === comp.productId || !isHiddenItem(p)).map(p => h('option', { key: p.ProductID, value: p.ProductID, disabled: p.ProductID !== comp.productId && left(p.ProductID) < comp.qty }, p.ProductName + ' (sisa ' + Math.max(0, left(p.ProductID)) + ')')))))
+          : h('div', { className: 'muted' }, bundleComponentsText(line, products)))))),
+    inSheet && cartInfo.count > 0 && h('button', { className: 'btn btn-plain', onClick: clearCart }, 'Kosongkan keranjang'));
+}
+
+// Satu klik Cash / QRIS langsung menyimpan. Uang diterima bersifat opsional.
+function PaySheet({ cartInfo, customerType, processing, onPay, onClose }) {
+  const total = cartInfo.total;
+  const [received, setReceived] = useState('');
+  const cash = Number(received) || 0;
+  const notes = [5000, 10000, 20000, 50000, 100000].map(n => Math.ceil(total / n) * n).concat([50000, 100000])
+    .filter((n, i, all) => n > total && all.indexOf(n) === i).sort((a, b) => a - b).slice(0, 4);
+  const short = cash > 0 && cash < total;
+  return h(Sheet, { title: 'Pembayaran', onClose },
+    h('div', { className: 'pay-total' }, h('span', null, 'Total' + (customerType === 'karyawan' ? ' · Harga Karyawan' : '')), h('strong', null, formatRupiah(total))),
+    h('div', { className: 'pay-lines' }, cartInfo.lines.map(l => h('div', { key: l.key }, h('span', null, l.qty + '× ' + l.name), h('span', null, formatRupiah(l.subtotal))))),
+    h('div', { className: 'pay-label' }, 'Uang tunai diterima'),
+    h('div', { className: 'chips wrap' },
+      h('button', { className: 'chip', 'aria-pressed': !cash, onClick: () => setReceived('') }, 'Uang pas'),
+      notes.map(n => h('button', { key: n, className: 'chip', 'aria-pressed': cash === n, onClick: () => setReceived(String(n)) }, formatRupiah(n)))),
+    h('input', { className: 'input', inputMode: 'numeric', placeholder: 'Atau ketik jumlah lain', 'aria-label': 'Uang tunai diterima', value: received ? Number(received).toLocaleString('id-ID') : '', onChange: e => setReceived(e.target.value.replace(/\D/g, '').slice(0, 10)) }),
+    cash > 0 && h('div', { className: 'change' + (short ? ' short' : ''), role: 'status' }, h('span', null, short ? 'Uang kurang' : 'Kembalian'), h('strong', null, formatRupiah(Math.abs(cash - total)))),
+    h('div', { className: 'pay-buttons' },
+      h('button', { className: 'btn btn-primary btn-pay', disabled: processing || short, onClick: () => onPay('cash', cash || total) }, processing ? 'Menyimpan...' : 'Cash', !processing && h('small', null, cash > total ? 'Kembali ' + formatRupiah(cash - total) : 'Uang pas')),
+      h('button', { className: 'btn btn-teal btn-pay', disabled: processing, onClick: () => onPay('qris_merchandise', 0) }, processing ? 'Menyimpan...' : 'QRIS', !processing && h('small', null, 'Merchandise'))));
 }
 
 // ===================================================================
-// STOK TAB — manajemen produk & kategori
+// STRUK
 // ===================================================================
-function StokTab({
-  products,
-  categories,
-  api,
-  onChange,
-  showToast,
-  canEdit,
-  isMobile
-}) {
-  const [showAddProduct, setShowAddProduct] = useState(false);
-  const [showAddCategory, setShowAddCategory] = useState(false);
-  const [editingProduct, setEditingProduct] = useState(null);
+const receiptText = r => ['*' + 'Mr.BOB Merchandise - ' + BRANCH.name + '*', reportDateTimeLabel(r.dateTime), 'No: ' + r.transactionId, '',
+  ...r.lines.map(l => l.qty + 'x ' + l.name + ' = ' + formatRupiah(l.subtotal)), '', '*Total: ' + formatRupiah(r.totalAmount) + '*', 'Bayar: ' + paymentMethodLabel(r.paymentMethod),
+  ...(r.change > 0 ? ['Tunai: ' + formatRupiah(r.cashReceived), 'Kembali: ' + formatRupiah(r.change)] : []), '', 'Terima kasih!'].join('\n');
+
+function printReceipt(r) {
+  const win = window.open('', '_blank', 'width=360,height=600');
+  if (!win) { alert('Popup diblokir browser. Izinkan popup untuk mencetak struk.'); return; }
+  const row = (a, b, strong) => `<div class="r${strong ? ' b' : ''}"><span>${escapeHtml(a)}</span><span>${escapeHtml(b)}</span></div>`;
+  win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Struk ${escapeHtml(r.transactionId)}</title><style>
+    @page{size:58mm auto;margin:3mm}body{font:12px/1.4 Arial,sans-serif;width:52mm;margin:0 auto;color:#000}
+    h1{font-size:14px;text-align:center;margin:0}p{text-align:center;margin:2px 0 6px}.r{display:flex;justify-content:space-between;gap:8px}.b{font-weight:700;font-size:14px}hr{border:0;border-top:1px dashed #000}</style></head><body>
+    <h1>Mr.BOB Merchandise</h1><p>${escapeHtml(BRANCH.name)}<br>${escapeHtml(reportDateTimeLabel(r.dateTime))}<br>${escapeHtml(r.transactionId)}${r.cashier ? '<br>Kasir: ' + escapeHtml(r.cashier) : ''}</p><hr>
+    ${r.lines.map(l => row(l.qty + 'x ' + l.name, formatRupiah(l.subtotal))).join('')}<hr>${row('Total', formatRupiah(r.totalAmount), true)}${row('Bayar', paymentMethodLabel(r.paymentMethod))}
+    ${r.change > 0 ? row('Tunai', formatRupiah(r.cashReceived)) + row('Kembali', formatRupiah(r.change)) : ''}<hr><p>Terima kasih!</p>
+    <script>window.onload=function(){window.print()}<\/script></body></html>`);
+  win.document.close();
+}
+
+function ReceiptSheet({ receipt, onVoid, onClose }) {
+  return h(Sheet, { title: 'Transaksi tersimpan', onClose, footer: h('button', { className: 'btn btn-primary btn-block btn-big', onClick: onClose }, 'Transaksi baru') },
+    h('div', { className: 'done-mark' }, h(Check, { size: 30, color: '#fff' })),
+    h('div', { className: 'pay-total' }, h('span', null, receipt.change > 0 ? 'Kembalian' : paymentMethodLabel(receipt.paymentMethod)),
+      h('strong', null, formatRupiah(receipt.change > 0 ? receipt.change : receipt.totalAmount)),
+      receipt.change > 0 && h('span', null, 'Total ' + formatRupiah(receipt.totalAmount) + ' · Diterima ' + formatRupiah(receipt.cashReceived))),
+    h('div', { className: 'two' },
+      h('button', { className: 'btn btn-plain', onClick: () => printReceipt(receipt) }, 'Cetak struk'),
+      h('a', { className: 'btn btn-plain', href: 'https://wa.me/?text=' + encodeURIComponent(receiptText(receipt)), target: '_blank', rel: 'noopener' }, 'Kirim WhatsApp')),
+    h('button', { className: 'btn btn-link-danger btn-block', onClick: onVoid }, 'Salah pencet? Batalkan transaksi'));
+}
+
+// ===================================================================
+// STOK
+// ===================================================================
+function StokTab({ products, categories, bundles, api, onChange, showToast, role, isMobile }) {
+  const isAdmin = role === 'admin';
+  const canStock = role !== 'guest';
+  const [view, setView] = useState('produk');
+  const [filter, setFilter] = useState('active'); // active | low | hidden
   const [search, setSearch] = useState('');
-  const filtered = products
-    .filter(p => (p.ProductName || '').toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => (a.ProductName || '').localeCompare(b.ProductName || '', 'id-ID', { sensitivity: 'base' }));
+  const [stocking, setStocking] = useState(null);
+  const [editing, setEditing] = useState(null); // 'new' | product
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [busyId, setBusyId] = useState('');
   const categoryName = id => categories.find(c => c.CategoryID === id)?.CategoryName || '-';
-  const removeProduct = async p => {
-    if (!confirm(`Hapus produk "${p.ProductName}"?`)) return;
+  const active = products.filter(p => !isHiddenItem(p));
+  const isLow = p => Number(p.Stock) <= 5;
+  const groups = { active, low: active.filter(isLow), hidden: products.filter(isHiddenItem) };
+  const list = groups[filter].filter(p => String(p.ProductName || '').toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => byName(a.ProductName, b.ProductName));
+
+  const run = async (action, data, message) => {
+    try { await api.callPost(action, data); showToast(message); onChange(); return true; }
+    catch (err) { if (!err.auth) showToast(err.message, 'error'); return false; }
+  };
+  const toggleHidden = async (type, id, name, hidden) => {
+    setBusyId(id);
+    await run('setHidden', { type, id, hidden }, name + (hidden ? ' disembunyikan dari kasir' : ' tampil lagi di kasir'));
+    setBusyId('');
+  };
+  const viewSwitch = h('div', { className: 'segment', role: 'group', 'aria-label': 'Jenis barang', style: { maxWidth: 320 } },
+    [['produk', 'Barang'], ['bundle', 'Paket']].map(([id, label]) => h('button', { key: id, 'aria-pressed': view === id, onClick: () => setView(id) }, label)));
+  if (view === 'bundle') return h('div', null, viewSwitch, h(BundlingTab, { bundles, products, api, onChange, showToast, canEdit: isAdmin, canHide: canStock, toggleHidden, busyId, isMobile }));
+
+  return h('div', null, viewSwitch,
+    h('div', { className: 'bar' },
+      h('div', { className: 'search' }, h(Search, { size: 18, color: '#64748b' }), h('input', { type: 'search', placeholder: 'Cari barang...', 'aria-label': 'Cari barang', value: search, onChange: e => setSearch(e.target.value) })),
+      isAdmin && h('div', { className: 'bar-actions' },
+        h('button', { className: 'btn btn-plain', onClick: () => setShowAddCategory(true) }, h(Plus, { size: 16 }), 'Kategori'),
+        h('button', { className: 'btn btn-primary', onClick: () => setEditing('new') }, h(Plus, { size: 16 }), 'Barang baru'))),
+    h('div', { className: 'chips stock-filter' }, [['active', 'Dijual'], ['low', 'Hampir habis'], ['hidden', 'Disembunyikan']].map(([id, label]) =>
+      h('button', { key: id, className: 'chip', 'aria-pressed': filter === id, onClick: () => setFilter(id) }, label + ' (' + groups[id].length + ')'))),
+    h('div', { className: 'stock-list' },
+      list.length === 0 && h('div', { style: styles.emptyState }, filter === 'hidden' ? 'Belum ada barang yang disembunyikan.' : filter === 'low' ? 'Semua stok aman.' : 'Barang tidak ditemukan.'),
+      list.map(p => h('div', { key: p.ProductID, className: 'stock-row' },
+        h('div', { className: 'stock-info' }, h('strong', null, p.ProductName),
+          h('span', null, categoryName(p.CategoryID) + ' · Umum ' + formatRupiah(p.PriceUmum) + ' · Karyawan ' + formatRupiah(p.PriceKaryawan))),
+        h('div', { className: 'stock-qty' + (isLow(p) ? ' low' : '') }, h('strong', null, Number(p.Stock) || 0), h('span', null, 'stok')),
+        canStock && h('div', { className: 'stock-actions' },
+          h('button', { className: 'btn btn-soft', onClick: () => setStocking(p), 'aria-label': 'Stok masuk ' + p.ProductName }, h(Plus, { size: 16 }), 'Stok masuk'),
+          h('button', { className: 'btn btn-plain', disabled: busyId === p.ProductID, 'aria-label': (isHiddenItem(p) ? 'Tampilkan ' : 'Sembunyikan ') + p.ProductName, onClick: () => toggleHidden('product', p.ProductID, p.ProductName, !isHiddenItem(p)) }, isHiddenItem(p) ? 'Tampilkan' : 'Sembunyikan'),
+          isAdmin && h('button', { className: 'btn btn-plain btn-icon', onClick: () => setEditing(p), 'aria-label': 'Edit ' + p.ProductName, title: 'Edit' }, h(Edit2, { size: 16 })))))),
+    stocking && h(StockSheet, { product: stocking, isAdmin, api, onClose: () => setStocking(null), onDone: message => { setStocking(null); showToast(message); onChange(); }, onUncertain: onChange }),
+    editing && h(ProductFormModal, {
+      categories, initialData: editing === 'new' ? null : editing, onClose: () => setEditing(null),
+      onSubmit: async data => { if (await run(editing === 'new' ? 'addProduct' : 'updateProduct', editing === 'new' ? data : { ...data, productId: editing.ProductID }, editing === 'new' ? 'Barang ditambahkan' : 'Barang diperbarui')) setEditing(null); },
+      onDelete: async () => { if (confirm('Hapus "' + editing.ProductName + '"? Barang yang dihapus tidak bisa ditampilkan lagi dari aplikasi. Kalau cuma berhenti dijual, pakai Sembunyikan.') && await run('deleteProduct', { productId: editing.ProductID }, 'Barang dihapus')) setEditing(null); }
+    }),
+    showAddCategory && h(CategoryFormModal, { onClose: () => setShowAddCategory(false), onSubmit: async name => { if (await run('addCategory', { categoryName: name }, 'Kategori ditambahkan')) setShowAddCategory(false); } }));
+}
+
+function StockSheet({ product, isAdmin, api, onClose, onDone, onUncertain }) {
+  const [mode, setMode] = useState('in');
+  const [value, setValue] = useState('');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const requestIds = useRef({});
+  const stock = Number(product.Stock) || 0;
+  const amount = value === '' ? null : Number(value);
+  const valid = amount !== null && (mode === 'in' ? amount > 0 : amount !== stock);
+  const after = amount === null ? stock : mode === 'in' ? stock + amount : amount;
+  const save = async () => {
+    setSaving(true); setError('');
+    const data = mode === 'in' ? { productId: product.ProductID, qty: amount, notes } : { productId: product.ProductID, counted: amount, seen: stock, notes };
+    const signature = mode + JSON.stringify(data);
+    requestIds.current[signature] = requestIds.current[signature] || newId();
     try {
-      await api.callPost('deleteProduct', { productId: p.ProductID });
-      showToast('Produk dihapus');
-      onChange();
+      const result = await api.callPost(mode === 'in' ? 'stockIn' : 'correctStock', data, requestIds.current[signature]);
+      onDone(product.ProductName + ': stok sekarang ' + result.newStock);
     } catch (err) {
-      showToast('Gagal menghapus produk: ' + err.message, 'error');
+      setSaving(false);
+      setError(err.uncertain ? err.message + ' Tekan Simpan lagi tanpa mengubah angka, tidak akan dobel.' : err.message);
+      if (err.uncertain) onUncertain();
     }
   };
-  return /*#__PURE__*/React.createElement("div", {
-    style: canEdit && isMobile ? styles.mobileBottomSafe : null
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.sectionHeader
-  }, /*#__PURE__*/React.createElement("h2", {
-    style: styles.sectionTitle
-  }, "Manajemen Stok")), /*#__PURE__*/React.createElement("div", {
-    style: styles.searchBox
-  }, /*#__PURE__*/React.createElement(Search, {
-    size: 16,
-    color: "#94a3b8"
-  }), /*#__PURE__*/React.createElement("input", {
-    placeholder: "Cari produk...",
-    value: search,
-    onChange: e => setSearch(e.target.value),
-    style: styles.searchInput
-  })), /*#__PURE__*/React.createElement("div", {
-    style: styles.tableWrap
-  }, /*#__PURE__*/React.createElement("table", {
-    style: styles.table
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Nama Produk"), !isMobile && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Kategori"), /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Harga Umum"), /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Harga Karyawan"), /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Stok")), /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Aksi"))), /*#__PURE__*/React.createElement("tbody", null, filtered.length === 0 && /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("td", {
-    colSpan: isMobile ? 2 : 6,
-    style: styles.emptyTableCell
-  }, "Belum ada produk. Klik \"Produk Baru\" untuk menambahkan.")), filtered.map(p => /*#__PURE__*/React.createElement("tr", {
-    key: p.ProductID,
-    style: styles.tr
-  }, /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.mobilePrimaryText
-  }, p.ProductName), isMobile && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    style: styles.mobileMetaText
-  }, categoryName(p.CategoryID), " • Umum ", formatRupiah(p.PriceUmum), " • Karyawan ", formatRupiah(p.PriceKaryawan)), /*#__PURE__*/React.createElement("div", {
-    style: styles.mobileMetaText
-  }, "Stok: ", /*#__PURE__*/React.createElement("span", {
-    style: Number(p.Stock) <= 5 ? styles.mobileDangerText : styles.mobileSuccessText
-  }, p.Stock)))), !isMobile && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, categoryName(p.CategoryID)), /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, formatRupiah(p.PriceUmum)), /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, formatRupiah(p.PriceKaryawan)), /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, /*#__PURE__*/React.createElement("span", {
-    style: Number(p.Stock) <= 5 ? styles.mobileDangerText : styles.mobileSuccessText
-  }, p.Stock))), /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, /*#__PURE__*/React.createElement("div", {
-    style: { ...styles.tableActions, display: canEdit ? 'flex' : 'none' }
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setEditingProduct(p),
-    style: styles.iconBtn,
-    title: "Edit"
-  }, /*#__PURE__*/React.createElement(Edit2, {
-    size: 14
-  })), /*#__PURE__*/React.createElement("button", {
-    onClick: () => removeProduct(p),
-    style: styles.iconBtnDanger,
-    title: "Hapus"
-  }, /*#__PURE__*/React.createElement(Trash2, {
-    size: 14
-  }))))))))), canEdit && /*#__PURE__*/React.createElement("div", {
-    style: isMobile ? styles.mobileStickyActions : styles.desktopActionBar
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setShowAddCategory(true),
-    style: styles.secondaryBtn
-  }, /*#__PURE__*/React.createElement(Plus, {
-    size: 14
-  }), " Kategori"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setShowAddProduct(true),
-    style: styles.primaryBtn
-  }, /*#__PURE__*/React.createElement(Plus, {
-    size: 14
-  }), " Produk Baru")), showAddProduct && canEdit && /*#__PURE__*/React.createElement(ProductFormModal, {
-    categories: categories,
-    onClose: () => setShowAddProduct(false),
-    onSubmit: async data => {
-      try {
-        await api.callPost('addProduct', data);
-        showToast('Produk berhasil ditambahkan');
-        setShowAddProduct(false);
-        onChange();
-      } catch (err) {
-        showToast('Gagal menambahkan produk: ' + err.message, 'error');
-      }
-    }
-  }), editingProduct && /*#__PURE__*/React.createElement(ProductFormModal, {
-    categories: categories,
-    initialData: editingProduct,
-    onClose: () => setEditingProduct(null),
-    onSubmit: async data => {
-      try {
-        await api.callPost('updateProduct', {
-          ...data,
-          productId: editingProduct.ProductID
-        });
-        showToast('Produk berhasil diperbarui');
-        setEditingProduct(null);
-        onChange();
-      } catch (err) {
-        showToast('Gagal memperbarui produk: ' + err.message, 'error');
-      }
-    }
-  }), showAddCategory && /*#__PURE__*/React.createElement(CategoryFormModal, {
-    onClose: () => setShowAddCategory(false),
-    onSubmit: async categoryName => {
-      try {
-        await api.callPost('addCategory', {
-          categoryName
-        });
-        showToast('Kategori berhasil ditambahkan');
-        setShowAddCategory(false);
-        onChange();
-      } catch (err) {
-        showToast('Gagal menambahkan kategori: ' + err.message, 'error');
-      }
-    }
-  }));
+  return h(Sheet, { title: mode === 'in' ? 'Stok masuk' : 'Hitung ulang stok', onClose: saving ? null : onClose, footer: h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !valid || saving, onClick: save }, saving ? 'Menyimpan...' : 'Simpan') },
+    h('p', { className: 'lead' }, product.ProductName),
+    isAdmin && h('div', { className: 'segment', role: 'group', 'aria-label': 'Cara ubah stok', style: { padding: '0 0 14px' } }, [['in', 'Barang datang'], ['count', 'Hitung ulang']].map(([id, label]) =>
+      h('button', { key: id, 'aria-pressed': mode === id, onClick: () => { setMode(id); setValue(''); } }, label))),
+    h('label', { className: 'field' }, mode === 'in' ? 'Berapa yang datang?' : 'Jumlah sebenarnya di rak',
+      h('input', { className: 'input input-big', inputMode: 'numeric', value, placeholder: '0', onChange: e => setValue(e.target.value.replace(/\D/g, '').slice(0, 6)) })),
+    mode === 'in' && h('div', { className: 'chips wrap' }, [1, 5, 10, 20, 50].map(n => h('button', { key: n, className: 'chip', onClick: () => setValue(String((Number(value) || 0) + n)) }, '+' + n))),
+    h('div', { className: 'change' }, h('span', null, 'Stok ' + stock + ' menjadi'), h('strong', null, after)),
+    h('label', { className: 'field' }, 'Catatan (opsional)', h('input', { className: 'input', value: notes, onChange: e => setNotes(e.target.value) })),
+    error && h('div', { className: 'issue', role: 'alert' }, error));
 }
-function ProductFormModal({
-  categories,
-  initialData,
-  onClose,
-  onSubmit
-}) {
+
+function ProductFormModal({ categories, initialData, onClose, onSubmit, onDelete }) {
   const [form, setForm] = useState({
-    productName: initialData?.ProductName || '',
-    categoryId: initialData?.CategoryID || categories[0]?.CategoryID || '',
-    priceUmum: initialData?.PriceUmum ?? '',
-    priceKaryawan: initialData?.PriceKaryawan ?? '',
-    stock: initialData?.Stock ?? ''
+    productName: initialData?.ProductName || '', categoryId: initialData?.CategoryID || categories[0]?.CategoryID || '',
+    priceUmum: initialData?.PriceUmum ?? '', priceKaryawan: initialData?.PriceKaryawan ?? '', stock: ''
   });
   const [submitting, setSubmitting] = useState(false);
-  const handleSubmit = async () => {
-    if (!form.productName || form.priceUmum === '' || form.stock === '') return;
-    setSubmitting(true);
-    try {
-      await onSubmit(form);
-    } finally {
-      setSubmitting(false);
-    }
+  const [error, setError] = useState('');
+  const set = field => e => setForm({ ...form, [field]: e.target.value });
+  const wrap = fn => async () => { setSubmitting(true); try { await fn(); } finally { setSubmitting(false); } };
+  const submit = async () => {
+    if (!String(form.productName).trim() || form.priceUmum === '' || Number(form.priceUmum) < 0) { setError('Isi nama barang dan harga umum dulu.'); return; }
+    setError('');
+    const { stock, ...data } = form;
+    data.productName = String(form.productName).trim();
+    if (data.priceKaryawan === '') data.priceKaryawan = data.priceUmum;
+    await wrap(() => onSubmit(initialData ? data : { ...data, stock: Number(stock) || 0 }))();
   };
-  return /*#__PURE__*/React.createElement("div", {
-    style: styles.modalOverlay
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.modalCardSmall
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.modalHeader
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.modalTitle
-  }, initialData ? 'Edit Produk' : 'Produk Baru'), /*#__PURE__*/React.createElement("button", {
-    onClick: onClose,
-    style: styles.modalClose
-  }, /*#__PURE__*/React.createElement(X, {
-    size: 18
-  }))), /*#__PURE__*/React.createElement("div", {
-    style: styles.modalBody
-  }, /*#__PURE__*/React.createElement(FormField, {
-    label: "Nama Produk"
-  }, /*#__PURE__*/React.createElement("input", {
-    value: form.productName,
-    onChange: e => setForm({
-      ...form,
-      productName: e.target.value
-    }),
-    style: styles.formInput,
-    placeholder: "Contoh: Kaos Polo Instansi"
-  })), /*#__PURE__*/React.createElement(FormField, {
-    label: "Kategori"
-  }, /*#__PURE__*/React.createElement("select", {
-    value: form.categoryId,
-    onChange: e => setForm({
-      ...form,
-      categoryId: e.target.value
-    }),
-    style: styles.formInput
-  }, categories.map(c => /*#__PURE__*/React.createElement("option", {
-    key: c.CategoryID,
-    value: c.CategoryID
-  }, c.CategoryName)))), /*#__PURE__*/React.createElement("div", {
-    style: styles.formRow
-  }, /*#__PURE__*/React.createElement(FormField, {
-    label: "Harga Umum"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: form.priceUmum,
-    onChange: e => setForm({
-      ...form,
-      priceUmum: e.target.value
-    }),
-    style: styles.formInput,
-    placeholder: "0"
-  })), /*#__PURE__*/React.createElement(FormField, {
-    label: "Harga Karyawan"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: form.priceKaryawan,
-    onChange: e => setForm({
-      ...form,
-      priceKaryawan: e.target.value
-    }),
-    style: styles.formInput,
-    placeholder: "0"
-  }))), /*#__PURE__*/React.createElement(FormField, {
-    label: "Jumlah Stok"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: form.stock,
-    onChange: e => setForm({
-      ...form,
-      stock: e.target.value
-    }),
-    style: styles.formInput,
-    placeholder: "0"
-  }))), /*#__PURE__*/React.createElement("div", {
-    style: styles.modalFooter
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: handleSubmit,
-    disabled: submitting,
-    style: styles.checkoutBtn
-  }, submitting ? /*#__PURE__*/React.createElement(Loader2, {
-    size: 16,
-    className: "spin"
-  }) : 'Simpan Produk'))));
+  const number = (label, field, placeholder) => h('label', { className: 'field' }, label, h('input', { className: 'input', type: 'number', min: 0, inputMode: 'numeric', value: form[field], onChange: set(field), placeholder }));
+  return h(Sheet, { title: initialData ? 'Edit barang' : 'Barang baru', onClose, footer: h('button', { className: 'btn btn-primary btn-block btn-big', disabled: submitting, onClick: submit }, submitting ? 'Menyimpan...' : 'Simpan') },
+    h('label', { className: 'field' }, 'Nama barang', h('input', { className: 'input', value: form.productName, onChange: set('productName') })),
+    h('label', { className: 'field' }, 'Kategori', h('select', { className: 'input', value: form.categoryId, onChange: set('categoryId') }, categories.map(c => h('option', { key: c.CategoryID, value: c.CategoryID }, c.CategoryName)))),
+    h('div', { className: 'two' }, number('Harga umum', 'priceUmum', '0'), number('Harga karyawan', 'priceKaryawan', 'Sama dengan umum')),
+    !initialData && number('Stok awal', 'stock', '0'),
+    error && h('div', { className: 'issue', role: 'alert' }, error),
+    initialData && h('button', { className: 'btn btn-link-danger btn-block', disabled: submitting, onClick: wrap(onDelete) }, 'Hapus barang'));
 }
+
+// ===================================================================
+// STAFF
+// ===================================================================
+function StaffTab({ api, showToast, me }) {
+  const [users, setUsers] = useState(null);
+  const [error, setError] = useState('');
+  const [editing, setEditing] = useState(null);
+  const load = useCallback(async () => {
+    setError('');
+    try { setUsers((await api.callGet('getUsers')).users); } catch (err) { setError(err.message); }
+  }, [api]);
+  useEffect(() => { load(); }, [load]);
+  return h('div', null,
+    h('div', { style: styles.sectionHeader }, h('h2', { style: styles.sectionTitle }, 'Akun Staff'), h('button', { className: 'btn btn-primary', onClick: () => setEditing('new') }, h(Plus, { size: 16 }), 'Tambah staff')),
+    error && h('div', { className: 'issue', role: 'alert' }, error, ' ', h('button', { className: 'btn btn-plain', onClick: load }, 'Coba lagi')),
+    !users && !error && h('div', { style: styles.loadingState }, h(Loader2, { size: 28, className: 'spin' })),
+    users && h('div', { className: 'stock-list' }, users.map(u => h('div', { key: u.username, className: 'stock-row' },
+      h('div', { className: 'stock-info' }, h('strong', null, u.displayName + (u.username.toLowerCase() === me.toLowerCase() ? ' (kamu)' : '')), h('span', null, u.username + ' · ' + (ROLE_LABELS[u.role] || u.role) + (u.isActive ? '' : ' · Nonaktif'))),
+      h('div', { className: 'stock-actions' }, h('button', { className: 'btn btn-plain', onClick: () => setEditing(u), 'aria-label': 'Ubah ' + u.displayName }, 'Ubah'))))),
+    editing && h(StaffSheet, { user: editing === 'new' ? null : editing, api, onClose: () => setEditing(null), onDone: () => { setEditing(null); showToast('Akun tersimpan'); load(); } }));
+}
+
+function StaffSheet({ user, api, onClose, onDone }) {
+  const [form, setForm] = useState({ username: user?.username || '', displayName: user?.displayName || '', role: user?.role || 'cashier', isActive: user ? user.isActive : true, password: '' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const set = field => e => setForm({ ...form, [field]: e.target.value });
+  const save = async () => {
+    setSaving(true); setError('');
+    try { await api.callPost('saveUser', { ...form, isNew: !user }); onDone(); }
+    catch (err) { setError(err.message); setSaving(false); }
+  };
+  const hints = { cashier: 'Jualan, stok masuk, penjualan hari ini, dan tutup kasir.', admin: 'Semua menu, termasuk hapus transaksi, keuangan, dan akun staff.', guest: 'Hanya melihat stok, penjualan, dan keuangan.' };
+  return h(Sheet, { title: user ? 'Ubah akun' : 'Tambah staff', onClose, footer: h('button', { className: 'btn btn-primary btn-block btn-big', disabled: saving, onClick: save }, saving ? 'Menyimpan...' : 'Simpan') },
+    h('label', { className: 'field' }, 'Nama staff', h('input', { className: 'input', value: form.displayName, onChange: set('displayName') })),
+    h('label', { className: 'field' }, 'Username', h('input', { className: 'input', value: form.username, disabled: !!user, autoCapitalize: 'none', autoComplete: 'off', onChange: set('username') })),
+    h('label', { className: 'field' }, user ? 'Password baru (kosongkan kalau tidak diganti)' : 'Password (minimal 8 karakter)', h('input', { className: 'input', type: 'password', autoComplete: 'new-password', value: form.password, onChange: set('password') })),
+    h('label', { className: 'field' }, 'Peran', h('select', { className: 'input', value: form.role, onChange: set('role') }, Object.keys(hints).map(id => h('option', { key: id, value: id }, ROLE_LABELS[id])))),
+    h('p', { className: 'muted' }, hints[form.role]),
+    user && h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: form.isActive, onChange: e => setForm({ ...form, isActive: e.target.checked }) }), 'Akun aktif'),
+    error && h('div', { className: 'issue', role: 'alert' }, error));
+}
+
+// ===================================================================
+// TUTUP KASIR
+// ===================================================================
+function CloseCashierSheet({ api, onClose, showToast }) {
+  const [drawer, setDrawer] = useState(null);
+  const [opening, setOpening] = useState('');
+  const [counted, setCounted] = useState('');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const requestIds = useRef({});
+  useEffect(() => { api.callGet('getCashDrawer').then(setDrawer).catch(err => setError(err.message)); }, [api]);
+  const expected = drawer ? (Number(opening) || 0) + drawer.cashSales + drawer.cashIn - drawer.cashOut : 0;
+  const difference = (Number(counted) || 0) - expected;
+  const money = (label, value, set) => h('label', { className: 'field' }, label, h('input', { className: 'input', inputMode: 'numeric', placeholder: '0', value: value === '' ? '' : Number(value).toLocaleString('id-ID'), onChange: e => set(e.target.value.replace(/\D/g, '').slice(0, 10)) }));
+  const save = async () => {
+    setSaving(true); setError('');
+    const data = { openingCash: Number(opening) || 0, counted: Number(counted), notes };
+    const signature = JSON.stringify(data);
+    requestIds.current[signature] = requestIds.current[signature] || newId();
+    try {
+      const result = await api.callPost('closeCashier', data, requestIds.current[signature]);
+      showToast(result.difference === 0 ? 'Kasir ditutup, uang pas' : 'Kasir ditutup, selisih ' + formatRupiah(result.difference)); onClose(true);
+    } catch (err) { setError(err.message); setSaving(false); }
+  };
+  const row = (label, value) => h('div', null, h('span', null, label), h('span', null, formatRupiah(value)));
+  return h(Sheet, { title: 'Tutup kasir', onClose: saving ? null : () => onClose(false), footer: h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !drawer || counted === '' || saving, onClick: save }, saving ? 'Menyimpan...' : 'Simpan dan tutup kasir') },
+    !drawer && !error && h('div', { style: styles.loadingState }, h(Loader2, { size: 28, className: 'spin' })),
+    drawer && h(React.Fragment, null,
+      h('p', { className: 'muted' }, 'Dihitung sejak ' + reportDateTimeLabel(drawer.since) + ' · ' + drawer.transactionCount + ' transaksi'),
+      money('Modal awal di laci', opening, setOpening),
+      h('div', { className: 'pay-lines' }, row('Penjualan cash', drawer.cashSales), drawer.cashIn > 0 && row('Pemasukan cash lain', drawer.cashIn), drawer.cashOut > 0 && row('Pengeluaran cash', -drawer.cashOut), row('Penjualan QRIS (tidak di laci)', drawer.qrisSales)),
+      h('div', { className: 'change' }, h('span', null, 'Seharusnya di laci'), h('strong', null, formatRupiah(expected))),
+      money('Uang yang dihitung di laci', counted, setCounted),
+      counted !== '' && h('div', { className: 'change' + (difference ? ' short' : ''), role: 'status' }, h('span', null, difference === 0 ? 'Uang pas' : difference > 0 ? 'Uang lebih' : 'Uang kurang'), h('strong', null, formatRupiah(Math.abs(difference)))),
+      h('label', { className: 'field' }, 'Catatan (opsional)', h('input', { className: 'input', value: notes, onChange: e => setNotes(e.target.value) }))),
+    error && h('div', { className: 'issue', role: 'alert' }, error));
+}
+
+function ClosingHistory({ api, refreshKey }) {
+  const [rows, setRows] = useState([]);
+  useEffect(() => { api.callGet('getClosings').then(r => setRows(r.closings)).catch(() => setRows([])); }, [api, refreshKey]);
+  if (!rows.length) return null;
+  return h('details', { className: 'history' }, h('summary', null, 'Riwayat tutup kasir'), rows.map(c => h('div', { key: c.id, className: 'stock-row' },
+    h('div', { className: 'stock-info' }, h('strong', null, reportDateTimeLabel(c.dateTime)), h('span', null, c.cashier + ' · Dihitung ' + formatRupiah(c.counted) + ' dari ' + formatRupiah(c.expected) + (c.notes ? ' · ' + c.notes : ''))),
+    h('div', { className: 'stock-qty' + (c.difference ? ' low' : '') }, h('strong', null, formatRupiah(c.difference)), h('span', null, 'selisih')))));
+}
+
 function CategoryFormModal({
   onClose,
   onSubmit
@@ -1731,33 +1244,34 @@ function BundlingTab({
   onChange,
   showToast,
   canEdit,
+  canHide,
+  toggleHidden,
+  busyId,
   isMobile
 }) {
-  const h = React.createElement;
   const [showAdd, setShowAdd] = useState(false);
   const [editingBundle, setEditingBundle] = useState(null);
   const productName = id => products.find(p => p.ProductID === id)?.ProductName || '(produk dihapus)';
   const removeBundle = async b => {
-    if (!confirm(`Hapus bundle "${b.bundleName}"?`)) return;
+    if (!confirm(`Hapus paket "${b.bundleName}"?`)) return;
     try {
       await api.callPost('deleteBundle', { bundleId: b.bundleId });
-      showToast('Bundle dihapus');
+      showToast('Paket dihapus');
       onChange();
     } catch (err) {
-      showToast('Gagal menghapus bundle: ' + err.message, 'error');
+      showToast('Gagal menghapus paket: ' + err.message, 'error');
     }
   };
   return h('div', { style: canEdit && isMobile ? styles.mobileBottomSafe : null },
-    h('div', { style: styles.sectionHeader }, h('h2', { style: styles.sectionTitle }, 'Bundling Produk')),
-    h('p', { style: styles.sectionDesc }, 'Bundle adalah paket gabungan dari beberapa produk dengan satu harga. Saat bundle terjual, stok tiap produk penyusunnya otomatis berkurang sesuai komposisi.'),
+    h('p', { className: 'muted' }, 'Saat paket terjual, stok tiap isinya otomatis berkurang.'),
     h('div', { style: isMobile ? styles.bundleGridMobile : styles.bundleGridDesktop },
-      bundles.length === 0 && h('div', { style: styles.emptyState }, 'Belum ada paket bundling.'),
-      bundles.map(b => h('div', { key: b.bundleId, style: { ...styles.bundleCard, ...(isMobile ? styles.bundleCardMobile : styles.bundleCardDesktop) } },
+      bundles.length === 0 && h('div', { style: styles.emptyState }, 'Belum ada paket.'),
+      [...bundles].sort((a, b) => isHiddenItem(a) - isHiddenItem(b) || byName(a.bundleName, b.bundleName)).map(b => h('div', { key: b.bundleId, style: { ...styles.bundleCard, ...(isMobile ? styles.bundleCardMobile : styles.bundleCardDesktop) } },
         h('div', { style: styles.bundleCardHeader },
           h('span', { style: styles.bundleCardName }, b.bundleName),
           canEdit && h('div', { style: styles.tableActions },
-            h('button', { onClick: () => setEditingBundle(b), style: styles.iconBtn, title: 'Edit bundle' }, h(Edit2, { size: 14 })),
-            h('button', { onClick: () => removeBundle(b), style: styles.iconBtnDanger, title: 'Hapus bundle' }, h(Trash2, { size: 14 }))
+            h('button', { onClick: () => setEditingBundle(b), style: styles.iconBtn, title: 'Edit paket', 'aria-label': 'Edit ' + b.bundleName }, h(Edit2, { size: 14 })),
+            h('button', { onClick: () => removeBundle(b), style: styles.iconBtnDanger, title: 'Hapus paket', 'aria-label': 'Hapus ' + b.bundleName }, h(Trash2, { size: 14 }))
           )
         ),
         h('div', { style: styles.bundleCardPrices },
@@ -1769,19 +1283,20 @@ function BundlingTab({
             h('span', null, productName(comp.productId)),
             h('span', { style: styles.bundleComponentQty }, '×', comp.qty)
           ))
-        )
+        ),
+        canHide && h('button', { className: 'btn btn-plain btn-block', style: { marginTop: 12 }, disabled: busyId === b.bundleId, 'aria-label': (isHiddenItem(b) ? 'Tampilkan ' : 'Sembunyikan ') + b.bundleName, onClick: () => toggleHidden('bundle', b.bundleId, b.bundleName, !isHiddenItem(b)) }, isHiddenItem(b) ? 'Disembunyikan · Tampilkan' : 'Sembunyikan')
       ))
     ),
     canEdit && h('div', { style: isMobile ? styles.mobileStickyActions : styles.desktopActionBar },
-      h('button', { onClick: () => setShowAdd(true), style: styles.primaryBtn }, h(Plus, { size: 14 }), ' Bundle Baru')
+      h('button', { onClick: () => setShowAdd(true), style: styles.primaryBtn }, h(Plus, { size: 14 }), ' Paket baru')
     ),
     showAdd && h(BundleFormModal, { products, onClose: () => setShowAdd(false), onSubmit: async data => {
-      try { await api.callPost('addBundle', data); showToast('Bundle berhasil dibuat'); setShowAdd(false); onChange(); }
-      catch (err) { showToast('Gagal membuat bundle: ' + err.message, 'error'); }
+      try { await api.callPost('addBundle', data); showToast('Paket berhasil dibuat'); setShowAdd(false); onChange(); }
+      catch (err) { showToast('Gagal membuat paket: ' + err.message, 'error'); }
     } }),
     editingBundle && h(BundleFormModal, { products, initialData: editingBundle, onClose: () => setEditingBundle(null), onSubmit: async data => {
-      try { await api.callPost('updateBundle', { ...data, bundleId: editingBundle.bundleId }); showToast('Bundle berhasil diperbarui'); setEditingBundle(null); onChange(); }
-      catch (err) { showToast('Gagal memperbarui bundle: ' + err.message, 'error'); }
+      try { await api.callPost('updateBundle', { ...data, bundleId: editingBundle.bundleId }); showToast('Paket berhasil diperbarui'); setEditingBundle(null); onChange(); }
+      catch (err) { showToast('Gagal memperbarui paket: ' + err.message, 'error'); }
     } })
   );
 }
@@ -1819,7 +1334,7 @@ function BundleFormModal({
       await onSubmit({
         bundleName,
         priceUmum,
-        priceKaryawan,
+        priceKaryawan: priceKaryawan === '' ? priceUmum : priceKaryawan,
         components
       });
     } finally {
@@ -1834,7 +1349,7 @@ function BundleFormModal({
     style: styles.modalHeader
   }, /*#__PURE__*/React.createElement("span", {
     style: styles.modalTitle
-  }, initialData ? 'Edit Bundle' : 'Bundle Baru'), /*#__PURE__*/React.createElement("button", {
+  }, initialData ? 'Edit paket' : 'Paket baru'), /*#__PURE__*/React.createElement("button", {
     onClick: onClose,
     style: styles.modalClose
   }, /*#__PURE__*/React.createElement(X, {
@@ -1842,7 +1357,7 @@ function BundleFormModal({
   }))), /*#__PURE__*/React.createElement("div", {
     style: styles.modalBody
   }, /*#__PURE__*/React.createElement(FormField, {
-    label: "Nama Bundle"
+    label: "Nama paket"
   }, /*#__PURE__*/React.createElement("input", {
     value: bundleName,
     onChange: e => setBundleName(e.target.value),
@@ -1911,160 +1426,9 @@ function BundleFormModal({
   }, submitting ? /*#__PURE__*/React.createElement(Loader2, {
     size: 16,
     className: "spin"
-  }) : 'Simpan Bundle'))));
+  }) : 'Simpan paket'))));
 }
 
-// ===================================================================
-// LAPORAN TAB
-// ===================================================================
-function LaporanTab({
-  api,
-  webAppUrl
-}) {
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const loadSummary = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await api.callGet('getSalesSummary');
-      setSummary(data);
-    } catch (err) {
-      setError('Gagal memuat laporan: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [api]);
-  useEffect(() => {
-    loadSummary();
-  }, [loadSummary]);
-  if (loading) {
-    return /*#__PURE__*/React.createElement("div", {
-      style: styles.loadingState
-    }, /*#__PURE__*/React.createElement(Loader2, {
-      size: 28,
-      className: "spin"
-    }), /*#__PURE__*/React.createElement("p", null, "Memuat laporan..."));
-  }
-  if (error) {
-    return /*#__PURE__*/React.createElement("div", {
-      style: styles.errorBanner
-    }, /*#__PURE__*/React.createElement(AlertCircle, {
-      size: 16
-    }), /*#__PURE__*/React.createElement("span", null, error));
-  }
-  if (!summary) return null;
-  const lowStock = summary.stockRemaining.filter(s => Number(s.stock) <= 5);
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: styles.sectionHeader
-  }, /*#__PURE__*/React.createElement("h2", {
-    style: styles.sectionTitle
-  }, "Laporan Penjualan"), /*#__PURE__*/React.createElement("button", {
-    onClick: loadSummary,
-    style: styles.secondaryBtn
-  }, /*#__PURE__*/React.createElement(RefreshCw, {
-    size: 14
-  }), " Muat Ulang")), /*#__PURE__*/React.createElement("div", {
-    style: styles.statGrid
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.statCard
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.statLabel
-  }, "Total Cash"), /*#__PURE__*/React.createElement("span", {
-    style: styles.statValue
-  }, formatRupiah(summary.totalCash))), /*#__PURE__*/React.createElement("div", {
-    style: styles.statCard
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.statLabel
-  }, "Total QRIS"), /*#__PURE__*/React.createElement("span", {
-    style: styles.statValue
-  }, formatRupiah(summary.totalQris))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      ...styles.statCard,
-      ...styles.statCardHighlight
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.statLabel
-  }, "Grand Total"), /*#__PURE__*/React.createElement("span", {
-    style: styles.statValue
-  }, formatRupiah(summary.grandTotal))), /*#__PURE__*/React.createElement("div", {
-    style: styles.statCard
-  }, /*#__PURE__*/React.createElement("span", {
-    style: styles.statLabel
-  }, "Jumlah Transaksi"), /*#__PURE__*/React.createElement("span", {
-    style: styles.statValue
-  }, summary.transactionCount))), summary.bestSeller && /*#__PURE__*/React.createElement("div", {
-    style: styles.insightBanner
-  }, "🏆 Barang paling laris: ", /*#__PURE__*/React.createElement("strong", null, summary.bestSeller.name), " — terjual ", summary.bestSeller.qty, ' ', "unit (", formatRupiah(summary.bestSeller.total), ")"), /*#__PURE__*/React.createElement("div", {
-    style: styles.reportColumns
-  }, /*#__PURE__*/React.createElement("div", {
-    style: styles.reportColumn
-  }, /*#__PURE__*/React.createElement("h3", {
-    style: styles.reportColumnTitle
-  }, "Rincian Penjualan per Item"), /*#__PURE__*/React.createElement("div", {
-    style: styles.tableWrap
-  }, /*#__PURE__*/React.createElement("table", {
-    style: styles.table
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Nama"), /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Qty"), /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Total"))), /*#__PURE__*/React.createElement("tbody", null, summary.itemSales.length === 0 && /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("td", {
-    colSpan: 3,
-    style: styles.emptyTableCell
-  }, "Belum ada penjualan.")), summary.itemSales.map((it, i) => /*#__PURE__*/React.createElement("tr", {
-    key: i,
-    style: styles.tr
-  }, /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, it.type === 'bundle' && /*#__PURE__*/React.createElement(Layers, {
-    size: 12,
-    style: {
-      marginRight: 4
-    }
-  }), it.name), /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, it.qty), /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, formatRupiah(it.total)))))))), /*#__PURE__*/React.createElement("div", {
-    style: styles.reportColumn
-  }, /*#__PURE__*/React.createElement("h3", {
-    style: styles.reportColumnTitle
-  }, "Sisa Stok ", lowStock.length > 0 && /*#__PURE__*/React.createElement("span", {
-    style: styles.lowStockNote
-  }, "(", lowStock.length, " hampir habis)")), /*#__PURE__*/React.createElement("div", {
-    style: styles.tableWrap
-  }, /*#__PURE__*/React.createElement("table", {
-    style: styles.table
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Nama Produk"), /*#__PURE__*/React.createElement("th", {
-    style: styles.th
-  }, "Sisa Stok"))), /*#__PURE__*/React.createElement("tbody", null, summary.stockRemaining.map((s, i) => /*#__PURE__*/React.createElement("tr", {
-    key: i,
-    style: styles.tr
-  }, /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, s.productName), /*#__PURE__*/React.createElement("td", {
-    style: styles.td
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      ...styles.stockBadge,
-      ...(Number(s.stock) <= 5 ? styles.stockBadgeLow : {})
-    }
-  }, s.stock))))))))), /*#__PURE__*/React.createElement("div", {
-    style: styles.sheetLinkBanner
-  }, /*#__PURE__*/React.createElement(BarChart3, {
-    size: 16
-  }), /*#__PURE__*/React.createElement("span", null, "Laporan ini selalu sinkron dengan Google Sheets kamu. Untuk laporan siap-print/export, buka Sheet kamu → menu ", /*#__PURE__*/React.createElement("strong", null, "POS Tools"), " → ", /*#__PURE__*/React.createElement("strong", null, "Generate Sheet Report Sekarang"), ".")));
-}
-
-// ===================================================================
-// STYLES
-// ===================================================================
 function bundleComponentsText(item, products) {
   if (item.type !== 'bundle') return '';
   if (!Array.isArray(item.components) || item.components.length === 0) return 'Komponen belum tercatat';
@@ -2084,7 +1448,7 @@ function exportSalesReportPdf({ summary, txs, productSales, bundleSales, periodT
         : 'Semua tanggal';
   const filename = `laporan-penjualan-${localDateInputValue()}.pdf`;
   openPrintableReport({
-    title: 'Laporan Penjualan',
+    title: 'Laporan Penjualan ' + BRANCH.name,
     subtitle: `Periode: ${dateRange}`,
     filename,
     cards: [
@@ -2116,7 +1480,7 @@ function exportSalesReportPdf({ summary, txs, productSales, bundleSales, periodT
       {
         title: 'Rincian Transaksi',
         html: printableTable(
-          ['Tanggal', 'Barang Dibeli', 'Pembayaran', 'Catatan', 'Total Belanja'],
+          ['Tanggal', 'Barang Dibeli', 'Pembayaran', 'Kasir', 'Catatan', 'Total Belanja'],
           txs.map(tx => `<tr>
             <td>${escapeHtml(reportDateTimeLabel(tx.dateTime))}</td>
             <td>${(tx.items || []).map(item => `
@@ -2124,6 +1488,7 @@ function exportSalesReportPdf({ summary, txs, productSales, bundleSales, periodT
               ${item.type === 'bundle' ? `<div class="small">Isi: ${escapeHtml(bundleComponentsText(item, products))}</div>` : ''}
             `).join('')}</td>
             <td>${escapeHtml(paymentMethodLabel(tx.paymentMethod))}</td>
+            <td>${escapeHtml(tx.cashier || '-')}</td>
             <td>${escapeHtml(tx.notes || '-')}</td>
             <td class="num">${escapeHtml(formatRupiah(tx.totalAmount))}</td>
           </tr>`),
@@ -2140,7 +1505,7 @@ function exportFinancialReportPdf({ summary, filteredCashFlows, walletGroups, wa
     : walletGroups.find(wallet => wallet.id === walletFilter)?.label || 'Dompet dipilih';
   const filename = `laporan-keuangan-${localDateInputValue()}.pdf`;
   openPrintableReport({
-    title: 'Laporan Keuangan',
+    title: 'Laporan Keuangan ' + BRANCH.name,
     subtitle: `Filter dompet: ${selectedWallet}`,
     filename,
     cards: [
@@ -2272,7 +1637,10 @@ function TransactionEditModal({ transaction, products, bundles, onClose, onSave 
   );
 }
 
-function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
+function SalesReportTab({ api, products, bundles, canEdit, isMobile, role, showToast, onStockChange }) {
+  const todayOnly = role === 'cashier';
+  const [closing, setClosing] = useState(false);
+  const [closedCount, setClosedCount] = useState(0);
   const h = React.createElement;
   const today = localDateInputValue();
   const [summary, setSummary] = useState(null);
@@ -2307,10 +1675,18 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
     }
     setAppliedFilter({ startDate, endDate });
   };
+  const quickRange = kind => {
+    const start = new Date();
+    if (kind === 'week') start.setDate(start.getDate() - 6);
+    if (kind === 'month') start.setDate(1);
+    const range = { startDate: localDateInputValue(start), endDate: localDateInputValue() };
+    setStartDate(range.startDate); setEndDate(range.endDate); setAppliedFilter(range);
+  };
   const removeTransaction = async tx => {
     if (!confirm('Hapus transaksi ' + tx.transactionId + '? Stok akan dikembalikan.')) return;
     try {
       await api.callPost('deleteTransaction', { transactionId: tx.transactionId });
+      showToast('Transaksi dihapus'); onStockChange();
       await loadSummary();
     } catch (err) { setError('Gagal menghapus transaksi: ' + err.message); }
   };
@@ -2340,13 +1716,15 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
       : 'Semua tanggal';
   return h('div', null,
     h('div', { style: styles.sectionHeader },
-      h('h2', { style: styles.sectionTitle }, 'Laporan Penjualan'),
+      h('h2', { style: styles.sectionTitle }, todayOnly ? 'Penjualan Hari Ini' : 'Laporan Penjualan'),
       h('div', { style: styles.sectionActions },
+        role !== 'guest' && h('button', { className: 'btn btn-primary', onClick: () => setClosing(true) }, 'Tutup kasir'),
         h('button', { onClick: () => exportSalesReportPdf({ summary, txs, productSales, bundleSales, periodText, products, appliedFilter }), style: styles.secondaryBtn }, h(FileChart, { size: 14 }), ' Unduh PDF'),
         h('button', { onClick: loadSummary, style: styles.secondaryBtn }, h(RefreshCw, { size: 14 }), ' Muat Ulang')
       )
     ),
-    h('div', { style: { ...styles.filterBar, marginBottom: 16 } },
+    !todayOnly && h('div', { className: 'chips' }, [['day', 'Hari ini'], ['week', '7 hari terakhir'], ['month', 'Bulan ini']].map(([id, label]) => h('button', { key: id, className: 'chip', onClick: () => quickRange(id) }, label))),
+    !todayOnly && h('div', { style: { ...styles.filterBar, marginBottom: 16 } },
       h('div', null, h('label', { style: styles.formLabel }, 'Dari tanggal'), h('input', { type: 'date', value: startDate, onChange: e => setStartDate(e.target.value), style: styles.formInput })),
       h('div', null, h('label', { style: styles.formLabel }, 'Sampai tanggal'), h('input', { type: 'date', value: endDate, onChange: e => setEndDate(e.target.value), style: styles.formInput })),
       h('button', { onClick: applyFilter, style: { ...styles.primaryBtn, alignSelf: 'flex-end' } }, 'Terapkan Filter'),
@@ -2364,7 +1742,7 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
     h('div', { style: styles.productSalesContainer },
       h('div', { style: styles.productSalesHeader },
         h('div', null,
-          h('h3', { style: styles.productSalesTitle }, 'Produk Terjual Hari Ini'),
+          h('h3', { style: styles.productSalesTitle }, 'Produk Terjual'),
           h('div', { style: styles.productSalesSubtitle }, 'Diurutkan dari paling laris hingga tidak laku • ' + periodText)
         ),
         productSales.length > 8 && h('button', { onClick: () => setShowAllProducts(!showAllProducts), style: styles.productSalesToggle },
@@ -2419,10 +1797,11 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
           !isMobile && h('th', { style: styles.th }, 'Tanggal'),
           h('th', { style: styles.th }, 'Item'),
           !isMobile && h('th', { style: styles.th }, 'Pembayaran'),
+          !isMobile && h('th', { style: styles.th }, 'Kasir'),
           !isMobile && h('th', { style: styles.th }, 'Catatan'),
           h('th', { style: styles.th }, 'Total'), h('th', { style: styles.th }, 'Aksi'))),
         h('tbody', null,
-          txs.length === 0 && h('tr', null, h('td', { colSpan: isMobile ? 3 : 6, style: styles.emptyTableCell }, 'Tidak ada penjualan pada rentang tanggal ini.')),
+          txs.length === 0 && h('tr', null, h('td', { colSpan: isMobile ? 3 : 7, style: styles.emptyTableCell }, 'Tidak ada penjualan pada rentang tanggal ini.')),
           txs.map(tx => h('tr', { key: tx.transactionId, style: styles.tr },
             !isMobile && h('td', { style: styles.td }, tx.dateTime ? new Date(tx.dateTime).toLocaleString('id-ID') : '-'),
             h('td', { style: styles.td },
@@ -2433,11 +1812,13 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
               isMobile && expandedTx === tx.transactionId && h('div', { style: styles.mobileDetailBox },
                 h('div', null, 'Tanggal: ', tx.dateTime ? new Date(tx.dateTime).toLocaleString('id-ID') : '-'),
                 h('div', null, 'Pembayaran: ', paymentMethodLabel(tx.paymentMethod)),
+                h('div', null, 'Kasir: ', tx.cashier || '-'),
                 h('div', null, 'Catatan: ', tx.notes || '-'),
                 h('div', null, 'ID: ', tx.transactionId)
               )
             ),
             !isMobile && h('td', { style: styles.td }, paymentMethodLabel(tx.paymentMethod)),
+            !isMobile && h('td', { style: styles.td }, tx.cashier || '-'),
             !isMobile && h('td', { style: styles.td }, tx.notes || '-'),
             h('td', { style: styles.td }, formatRupiah(tx.totalAmount)),
             h('td', { style: styles.td }, h('div', { style: styles.tableActions },
@@ -2451,9 +1832,11 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
         )
       )
     ),
+    canEdit && h(ClosingHistory, { api, refreshKey: closedCount }),
+    closing && h(CloseCashierSheet, { api, showToast, onClose: saved => { setClosing(false); if (saved) setClosedCount(closedCount + 1); } }),
     editing && canEdit && h(TransactionEditModal, { transaction: editing, products, bundles, onClose: () => setEditing(null), onSave: async data => {
-      try { await api.callPost('updateTransaction', data); setEditing(null); await loadSummary(); }
-      catch (err) { setError('Gagal memperbarui transaksi: ' + err.message); }
+      try { await api.callPost('updateTransaction', data); setEditing(null); showToast('Transaksi diperbarui'); onStockChange(); await loadSummary(); }
+      catch (err) { showToast('Gagal memperbarui transaksi: ' + err.message, 'error'); }
     } })
   );
 }
@@ -2461,7 +1844,7 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile }) {
 function PurchaseEditModal({ purchase, onClose, onSave }) {
   const h = React.createElement;
   const [form, setForm] = useState({
-    date: purchase.dateTime ? new Date(purchase.dateTime).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+    date: purchase.dateTime ? localDateInputValue(new Date(purchase.dateTime)) : localDateInputValue(),
     description: purchase.description || '',
     amount: String(purchase.amount || ''),
     wallet: purchase.wallet || 'cash',
@@ -2535,7 +1918,7 @@ function FinancialReportTab({ api, canEdit, isMobile }) {
   const [saving, setSaving] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState(null);
   const [walletFilter, setWalletFilter] = useState('all');
-  const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), description: '', amount: '', wallet: 'cash', notes: '', type: 'expense' });
+  const [form, setForm] = useState({ date: localDateInputValue(), description: '', amount: '', wallet: 'cash', notes: '', type: 'expense' });
   const loadFinance = useCallback(async () => {
     setLoading(true); setError('');
     try { setSummary(await api.callGet('getFinancialSummary')); }
@@ -2543,7 +1926,7 @@ function FinancialReportTab({ api, canEdit, isMobile }) {
     finally { setLoading(false); }
   }, [api]);
   useEffect(() => { loadFinance(); }, [loadFinance]);
-  const resetPurchaseForm = () => setForm({ date: new Date().toISOString().slice(0, 10), description: '', amount: '', wallet: 'cash', notes: '', type: 'expense' });
+  const resetPurchaseForm = () => setForm({ date: localDateInputValue(), description: '', amount: '', wallet: 'cash', notes: '', type: 'expense' });
   const submitPurchase = async () => {
     if (!form.description.trim() || Number(form.amount) <= 0) { setError('Keterangan dan nominal wajib diisi.'); return; }
     setSaving(true); setError('');
@@ -2704,136 +2087,6 @@ const styles = {
     minHeight: '100vh',
     color: COLORS.text
   },
-  header: {
-    background: COLORS.surface,
-    borderBottom: `1px solid ${COLORS.border}`,
-    position: 'sticky',
-    top: 0,
-    zIndex: 10
-  },
-  headerTop: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-    padding: '8px 20px'
-  },
-  headerTopMobile: {
-    alignItems: 'center',
-    gap: 8,
-    padding: '8px 10px',
-    flexDirection: 'row'
-  },
-  mobileTabSelectWrap: {
-    position: 'relative',
-    flex: 1,
-    minWidth: 0
-  },
-  mobileTabSelect: {
-    width: '100%',
-    border: `1px solid ${COLORS.border}`,
-    background: '#f8fafc',
-    color: COLORS.text,
-    borderRadius: 10,
-    padding: '9px 34px 9px 12px',
-    fontSize: 13.5,
-    fontWeight: 500,
-    fontFamily: 'inherit',
-    appearance: 'none'
-  },
-  mobileHamburger: {
-    position: 'absolute',
-    right: 12,
-    top: '50%',
-    transform: 'translateY(-50%)',
-    pointerEvents: 'none',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 3
-  },
-  mobileHamburgerLine: {
-    width: 14,
-    height: 2,
-    borderRadius: 2,
-    background: COLORS.textMuted,
-    display: 'block'
-  },
-  brand: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 0,
-    marginLeft: 'auto'
-  },
-  brandLogo: { width: 64, height: 38, objectFit: 'contain', objectPosition: 'center' },
-  brandLogoMobile: { width: 42, height: 28 },
-  brandText: {
-    fontWeight: 500,
-    fontSize: 13.5,
-    color: COLORS.textMuted
-  },
-  brandTextMobile: { display: 'none' },
-  headerAccount: { display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' },
-  headerAccountMobile: { width: 'auto', justifyContent: 'flex-end', marginLeft: 0, flexShrink: 0 },
-  brandMobile: { marginLeft: 0 },
-  roleBadge: { fontSize: 10.5, fontWeight: 700, color: COLORS.primary, background: COLORS.primaryLight, padding: '4px 7px', borderRadius: 10 },
-  logoutBtn: { border: `1px solid ${COLORS.border}`, background: '#fff', color: COLORS.textMuted, padding: '6px 9px', borderRadius: 6, fontSize: 11.5, cursor: 'pointer' },
-  refreshBtn: {
-    background: 'transparent',
-    border: `1px solid ${COLORS.border}`,
-    borderRadius: 6,
-    padding: 7,
-    cursor: 'pointer',
-    color: COLORS.textMuted,
-    display: 'flex'
-  },
-  nav: {
-    display: 'flex',
-    gap: 4,
-    padding: 0,
-    flexWrap: 'wrap',
-    alignItems: 'center'
-  },
-  navMobile: {
-    flexWrap: 'nowrap',
-    overflowX: 'auto',
-    WebkitOverflowScrolling: 'touch',
-    paddingBottom: 2,
-    width: '100%'
-  },
-  navBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 6,
-    padding: '9px 14px',
-    border: 'none',
-    background: 'transparent',
-    borderRadius: 8,
-    cursor: 'pointer',
-    fontSize: 13.5,
-    fontWeight: 500,
-    color: COLORS.textMuted,
-    borderBottom: '2px solid transparent'
-  },
-  navBtnMobile: {
-    flex: '0 0 auto',
-    padding: '9px 11px',
-    fontSize: 12.5,
-    whiteSpace: 'nowrap'
-  },
-  navBtnActive: {
-    color: COLORS.primary,
-    background: COLORS.primaryLight
-  },
-  main: {
-    padding: '20px',
-    maxWidth: 1280,
-    margin: '0 auto'
-  },
-  mainMobile: {
-    padding: '12px 10px 24px',
-    maxWidth: '100%'
-  },
   loadingState: {
     display: 'flex',
     flexDirection: 'column',
@@ -2853,7 +2106,6 @@ const styles = {
     marginBottom: 16,
     fontSize: 13.5
   },
-  readOnlyBanner: { background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', padding: '9px 13px', borderRadius: 8, marginBottom: 14, fontSize: 12.5 },
   toast: {
     position: 'fixed',
     top: 16,
@@ -2878,53 +2130,6 @@ const styles = {
   loginLogo: { width: 110, height: 70, objectFit: 'contain', marginBottom: 8 },
   loginTitle: { fontSize: 21, fontWeight: 700, margin: '0 0 6px', color: COLORS.text },
   loginSubtitle: { fontSize: 13, color: COLORS.textMuted, margin: '0 0 20px' },
-  connectScreen: {
-    minHeight: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: '#0f172a',
-    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-    padding: 20
-  },
-  connectCard: {
-    background: '#fff',
-    borderRadius: 16,
-    padding: '36px 32px',
-    maxWidth: 420,
-    width: '100%',
-    textAlign: 'center',
-    boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
-  },
-  connectIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
-    background: COLORS.primary,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    margin: '0 auto 16px'
-  },
-  connectTitle: {
-    fontSize: 20,
-    fontWeight: 700,
-    margin: '0 0 8px'
-  },
-  connectSubtitle: {
-    fontSize: 13.5,
-    color: COLORS.textMuted,
-    margin: '0 0 20px',
-    lineHeight: 1.5
-  },
-  connectInput: {
-    width: '100%',
-    padding: '11px 14px',
-    borderRadius: 8,
-    border: `1px solid ${COLORS.border}`,
-    fontSize: 13,
-    marginBottom: 10
-  },
   connectError: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -2935,166 +2140,7 @@ const styles = {
     marginBottom: 10,
     lineHeight: 1.4
   },
-  connectButton: {
-    width: '100%',
-    padding: '11px 0',
-    background: COLORS.primary,
-    color: '#fff',
-    border: 'none',
-    borderRadius: 8,
-    fontSize: 14,
-    fontWeight: 600,
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6
-  },
-  connectHint: {
-    fontSize: 11.5,
-    color: '#94a3b8',
-    marginTop: 16,
-    lineHeight: 1.5
-  },
   // Kasir layout
-  kasirLayout: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 340px',
-    gap: 20,
-    alignItems: 'start'
-  },
-  kasirLayoutMobile: {
-    gridTemplateColumns: '1fr',
-    gap: 14
-  },
-  catalogPane: {},
-  toolbar: {
-    display: 'flex',
-    gap: 10,
-    marginBottom: 12
-  },
-  toolbarMobile: {
-    flexDirection: 'column',
-    gap: 8
-  },
-  searchBox: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    background: COLORS.surface,
-    border: `1px solid ${COLORS.border}`,
-    borderRadius: 8,
-    padding: '9px 12px',
-    flex: 1,
-    marginBottom: 12
-  },
-  searchInput: {
-    border: 'none',
-    outline: 'none',
-    fontSize: 13.5,
-    flex: 1,
-    background: 'transparent'
-  },
-  viewToggle: {
-    display: 'flex',
-    background: '#eef2f7',
-    borderRadius: 8,
-    padding: 3
-  },
-  viewToggleBtn: {
-    border: 'none',
-    background: 'transparent',
-    padding: '8px 14px',
-    borderRadius: 6,
-    fontSize: 13,
-    fontWeight: 500,
-    cursor: 'pointer',
-    color: COLORS.textMuted
-  },
-  viewToggleBtnActive: {
-    background: '#fff',
-    color: COLORS.text,
-    boxShadow: '0 1px 2px rgba(0,0,0,0.06)'
-  },
-  categoryChips: {
-    display: 'flex',
-    gap: 6,
-    marginBottom: 14,
-    flexWrap: 'wrap'
-  },
-  categoryChipsMobile: {
-    flexWrap: 'nowrap',
-    overflowX: 'auto',
-    WebkitOverflowScrolling: 'touch',
-    paddingBottom: 4
-  },
-  chip: {
-    border: `1px solid ${COLORS.border}`,
-    background: COLORS.surface,
-    padding: '6px 12px',
-    borderRadius: 20,
-    fontSize: 12.5,
-    cursor: 'pointer',
-    color: COLORS.textMuted
-  },
-  chipActive: {
-    background: COLORS.primary,
-    color: '#fff',
-    borderColor: COLORS.primary
-  },
-  productGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
-    gap: 10
-  },
-  productGridMobile: {
-    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    gap: 8
-  },
-  productCard: {
-    textAlign: 'left',
-    background: COLORS.surface,
-    border: `1px solid ${COLORS.border}`,
-    borderRadius: 10,
-    padding: '14px 14px',
-    cursor: 'pointer',
-    position: 'relative'
-  },
-  productCardMobile: {
-    padding: '11px 10px',
-    minHeight: 104
-  },
-  productCardDisabled: {
-    opacity: 0.5,
-    cursor: 'not-allowed'
-  },
-  bundleBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    fontSize: 9,
-    fontWeight: 700,
-    color: COLORS.accent,
-    background: '#f0fdfa',
-    padding: '2px 6px',
-    borderRadius: 4
-  },
-  productCardName: {
-    fontSize: 13.5,
-    fontWeight: 600,
-    marginBottom: 6,
-    lineHeight: 1.3
-  },
-  productCardPrice: {
-    fontSize: 14,
-    fontWeight: 700,
-    color: COLORS.primary,
-    marginBottom: 4
-  },
-  productCardStock: {
-    fontSize: 11.5,
-    color: COLORS.textMuted
-  },
   emptyState: {
     padding: '30px 0',
     textAlign: 'center',
@@ -3102,152 +2148,6 @@ const styles = {
     fontSize: 13
   },
   // Cart pane
-  cartPane: {
-    background: COLORS.surface,
-    border: `1px solid ${COLORS.border}`,
-    borderRadius: 12,
-    display: 'flex',
-    flexDirection: 'column',
-    maxHeight: 'calc(100vh - 160px)',
-    position: 'sticky',
-    top: 132
-  },
-  cartPaneMobile: {
-    position: 'static',
-    top: 'auto',
-    maxHeight: 'none',
-    borderRadius: 12
-  },
-  cartHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '14px 16px',
-    borderBottom: `1px solid ${COLORS.border}`
-  },
-  cartTitle: {
-    fontWeight: 600,
-    fontSize: 14.5
-  },
-  cartCount: {
-    fontSize: 12,
-    color: COLORS.textMuted
-  },
-  customerToggle: {
-    display: 'flex',
-    gap: 6,
-    padding: '12px 16px 0'
-  },
-  customerBtn: {
-    flex: 1,
-    padding: '8px 0',
-    border: `1px solid ${COLORS.border}`,
-    background: COLORS.surface,
-    borderRadius: 7,
-    fontSize: 12.5,
-    fontWeight: 500,
-    cursor: 'pointer',
-    color: COLORS.textMuted
-  },
-  customerBtnActive: {
-    background: COLORS.primaryLight,
-    borderColor: COLORS.primary,
-    color: COLORS.primary
-  },
-  customerBtnActiveKaryawan: {
-    background: '#f0fdfa',
-    borderColor: COLORS.accent,
-    color: COLORS.accent
-  },
-  cartItems: {
-    padding: '12px 16px',
-    overflowY: 'auto',
-    flex: 1,
-    minHeight: 80
-  },
-  cartItem: {
-    paddingBottom: 12,
-    marginBottom: 12,
-    borderBottom: `1px solid #f1f5f9`
-  },
-  cartItemTop: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8
-  },
-  cartItemName: {
-    fontSize: 13,
-    fontWeight: 500,
-    display: 'flex',
-    alignItems: 'center'
-  },
-  cartItemRemove: {
-    border: 'none',
-    background: 'transparent',
-    cursor: 'pointer',
-    color: '#cbd5e1',
-    padding: 2
-  },
-  cartItemBottom: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  qtyControl: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    background: '#f8fafc',
-    borderRadius: 6,
-    padding: '3px 6px'
-  },
-  qtyBtn: {
-    border: 'none',
-    background: '#fff',
-    width: 22,
-    height: 22,
-    borderRadius: 4,
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 1px 2px rgba(0,0,0,0.08)'
-  },
-  qtyValue: {
-    fontSize: 13,
-    fontWeight: 600,
-    minWidth: 18,
-    textAlign: 'center'
-  },
-  cartItemPrice: {
-    fontSize: 13,
-    fontWeight: 600
-  },
-  cartFooter: {
-    padding: '14px 16px',
-    borderTop: `1px solid ${COLORS.border}`
-  },
-  cartFooterMobile: {
-    position: 'fixed',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 30,
-    background: '#fff',
-    boxShadow: '0 -8px 20px rgba(15,23,42,0.08)',
-    paddingBottom: 'calc(14px + env(safe-area-inset-bottom))'
-  },
-  cartTotalRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    fontSize: 14
-  },
-  cartTotalValue: {
-    fontWeight: 700,
-    fontSize: 17
-  },
   checkoutBtn: {
     width: '100%',
     padding: '12px 0',
@@ -3263,10 +2163,6 @@ const styles = {
     justifyContent: 'center',
     gap: 8
   },
-  checkoutBtnDisabled: {
-    background: '#cbd5e1',
-    cursor: 'not-allowed'
-  },
   // Modal
   modalOverlay: {
     position: 'fixed',
@@ -3278,25 +2174,6 @@ const styles = {
     zIndex: 50,
     padding: 20
   },
-  modalOverlayMobile: {
-    alignItems: 'flex-end',
-    padding: 0
-  },
-  modalCard: {
-    background: '#fff',
-    borderRadius: 14,
-    width: '100%',
-    maxWidth: 520,
-    maxHeight: '85vh',
-    display: 'flex',
-    flexDirection: 'column',
-    overflow: 'hidden'
-  },
-  modalCardMobile: {
-    maxWidth: '100%',
-    maxHeight: '92vh',
-    borderRadius: '16px 16px 0 0'
-  },
   modalCardSmall: {
     background: '#fff',
     borderRadius: 14,
@@ -3306,11 +2183,6 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     overflow: 'hidden'
-  },
-  modalCardSmallMobile: {
-    maxWidth: '100%',
-    maxHeight: '92vh',
-    borderRadius: '16px 16px 0 0'
   },
   modalHeader: {
     display: 'flex',
@@ -3340,86 +2212,15 @@ const styles = {
     display: 'flex',
     gap: 10
   },
-  reviewItem: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
-    padding: '10px 0',
-    borderBottom: '1px solid #f1f5f9'
-  },
-  reviewItemInfo: {
-    flex: 1,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 2
-  },
-  reviewItemUnitPrice: {
-    fontSize: 11.5,
-    color: COLORS.textMuted
-  },
-  reviewItemSubtotal: {
-    fontSize: 13,
-    fontWeight: 600,
-    minWidth: 78,
-    textAlign: 'right'
-  },
-  bundleSwapPanel: { flexBasis: '100%', background: '#f8fafc', border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 10, marginTop: 4 },
   bundleSwapTitle: { fontSize: 12, fontWeight: 600, color: COLORS.text, marginBottom: 8 },
   bundleSwapRow: { display: 'grid', gridTemplateColumns: '110px 1fr', gap: 8, alignItems: 'center', marginBottom: 7 },
   bundleSwapLabel: { fontSize: 11.5, color: COLORS.textMuted },
   bundleSwapSelect: { width: '100%', padding: '7px 9px', border: `1px solid ${COLORS.border}`, borderRadius: 6, fontSize: 12, background: '#fff' },
-  bundleStockError: { color: COLORS.danger, fontSize: 11.5, fontWeight: 600, marginTop: 4 },
-  bundleUnitBadge: { padding: '5px 9px', borderRadius: 999, background: COLORS.primaryLight, color: COLORS.primary, fontSize: 11.5, fontWeight: 700 },
   bundleEditComponents: { marginTop: 8, padding: 10, borderRadius: 8, background: '#f8fafc', border: `1px solid ${COLORS.border}` },
   transactionEditItem: { padding: '10px 0', borderBottom: `1px solid ${COLORS.border}` },
   transactionItemList: { display: 'flex', flexDirection: 'column', gap: 8 },
   transactionItemDetail: { paddingBottom: 6, borderBottom: '1px solid #f1f5f9' },
   bundleContentsText: { marginTop: 3, color: COLORS.textMuted, fontSize: 11.5, lineHeight: 1.4 },
-  paymentTotalDisplay: {
-    textAlign: 'center',
-    padding: '10px 0 24px'
-  },
-  paymentTotalLabel: {
-    display: 'block',
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    marginBottom: 4
-  },
-  paymentTotalValue: {
-    fontSize: 28,
-    fontWeight: 700
-  },
-  paymentOptions: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: 12
-  },
-  paymentOption: {
-    border: `2px solid ${COLORS.border}`,
-    borderRadius: 10,
-    padding: '22px 0',
-    background: '#fff',
-    cursor: 'pointer',
-    fontSize: 15
-  },
-  paymentOptionActive: {
-    borderColor: COLORS.primary,
-    background: COLORS.primaryLight
-  },
-  paymentOptionLabel: {
-    fontWeight: 600
-  },
-  backBtn: {
-    padding: '12px 18px',
-    background: '#f1f5f9',
-    color: COLORS.text,
-    border: 'none',
-    borderRadius: 8,
-    fontSize: 14,
-    fontWeight: 600,
-    cursor: 'pointer'
-  },
   // Stok tab
   sectionHeader: {
     display: 'flex',
@@ -3439,15 +2240,8 @@ const styles = {
     gap: 8,
     flexWrap: 'wrap'
   },
-  sectionDesc: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    marginTop: -8,
-    marginBottom: 18,
-    lineHeight: 1.5,
-    maxWidth: 600
-  },
   primaryBtn: {
+    minHeight: 44,
     display: 'flex',
     alignItems: 'center',
     gap: 6,
@@ -3461,6 +2255,7 @@ const styles = {
     cursor: 'pointer'
   },
   secondaryBtn: {
+    minHeight: 44,
     display: 'flex',
     alignItems: 'center',
     gap: 6,
@@ -3478,10 +2273,6 @@ const styles = {
     border: `1px solid ${COLORS.border}`,
     borderRadius: 10,
     overflow: 'auto'
-  },
-  tableWrapMobile: {
-    maxWidth: '100%',
-    WebkitOverflowScrolling: 'touch'
   },
   table: {
     fontSize: 13
@@ -3520,11 +2311,11 @@ const styles = {
     position: 'fixed',
     left: 0,
     right: 0,
-    bottom: 0,
+    bottom: 'calc(58px + env(safe-area-inset-bottom))',
     zIndex: 30,
     display: 'flex',
     gap: 8,
-    padding: '10px 12px calc(10px + env(safe-area-inset-bottom))',
+    padding: '10px 12px 10px',
     background: 'rgba(255,255,255,0.96)',
     borderTop: `1px solid ${COLORS.border}`,
     boxShadow: '0 -8px 24px rgba(15,23,42,0.12)'
@@ -3556,15 +2347,11 @@ const styles = {
     fontSize: 11.5,
     lineHeight: 1.55
   },
-  mobileSuccessText: {
-    color: '#15803d',
-    fontWeight: 700
-  },
-  mobileDangerText: {
-    color: COLORS.danger,
-    fontWeight: 700
-  },
   iconBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     border: `1px solid ${COLORS.border}`,
     background: '#fff',
     borderRadius: 6,
@@ -3574,6 +2361,10 @@ const styles = {
     display: 'flex'
   },
   iconBtnDanger: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     border: `1px solid #fecaca`,
     background: '#fff',
     borderRadius: 6,
@@ -3581,38 +2372,6 @@ const styles = {
     cursor: 'pointer',
     color: COLORS.danger,
     display: 'flex'
-  },
-  stockBadge: {
-    background: '#f0fdf4',
-    color: '#15803d',
-    padding: '3px 9px',
-    borderRadius: 12,
-    fontSize: 12,
-    fontWeight: 600
-  },
-  stockBadgeLow: {
-    background: '#fef2f2',
-    color: COLORS.danger
-  },
-  cashFlowBadgeIncome: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '4px 10px',
-    borderRadius: 999,
-    background: '#dcfce7',
-    color: '#15803d',
-    fontSize: 12,
-    fontWeight: 700
-  },
-  cashFlowBadgeExpense: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '4px 10px',
-    borderRadius: 999,
-    background: '#fee2e2',
-    color: COLORS.danger,
-    fontSize: 12,
-    fontWeight: 700
   },
   financeWalletGrid: {
     display: 'grid',
@@ -3716,18 +2475,11 @@ const styles = {
     gridTemplateColumns: '1fr 1fr',
     gap: 12
   },
-  formRowMobile: {
-    gridTemplateColumns: '1fr'
-  },
   componentRow: {
     display: 'flex',
     gap: 8,
     marginBottom: 8,
     alignItems: 'center'
-  },
-  desktopComponentLine: {
-    lineHeight: 1.55,
-    whiteSpace: 'normal'
   },
   addComponentBtn: {
     display: 'flex',
@@ -3744,11 +2496,6 @@ const styles = {
     justifyContent: 'center'
   },
   // Bundling
-  bundleGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    gap: 8
-  },
   bundleGridDesktop: {
     display: 'grid',
     gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
@@ -3865,38 +2612,14 @@ const styles = {
     fontSize: 13.5,
     marginBottom: 20
   },
-  reportColumns: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: 20,
-    marginBottom: 18
-  },
-  reportColumn: {},
   reportColumnTitle: {
     fontSize: 14,
     fontWeight: 600,
     marginBottom: 10
   },
-  lowStockNote: {
-    color: COLORS.danger,
-    fontWeight: 500,
-    fontSize: 12
-  },
-  sheetLinkBanner: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: 10,
-    background: '#f0f9ff',
-    border: '1px solid #bae6fd',
-    color: '#075985',
-    padding: '12px 16px',
-    borderRadius: 10,
-    fontSize: 12.5,
-    lineHeight: 1.5
-  }
 };
 const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(/*#__PURE__*/React.createElement(App, null));
+root.render(BRANCH.error ? h(MessageScreen, { title: 'Cabang belum siap', message: BRANCH.error }) : h(App));
 </script>
 </body>
 </html>
