@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kasir Merchandise</title>
+<script>
+  // Nama folder ini = nama cabang di cabang.js. Contoh: folder "malang" membuka cabang malang.
+  var parts = location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean);
+  var root = location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/').replace(/[^/]+\/$/, '');
+  location.replace(root + 'index.html?cabang=' + (parts[parts.length - 1] || ''));
+</script>
+</head>
+<body>Membuka kasir...</body>
+</html>
