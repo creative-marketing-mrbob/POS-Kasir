@@ -9,7 +9,7 @@ window.POS_CABANG = {
 
   daftar: {
     pusat: {
-      nama: 'Pusat',
+      nama: '', // kosong = judulnya hanya "Kasir"
       url: 'https://script.google.com/macros/s/AKfycbxnknylCaGY-aCBFEGQDPClpGlIN5Y01gEYbdbVuEyZfS3nFfKlSy9Lsf854Np5OE6U/exec'
     },
 

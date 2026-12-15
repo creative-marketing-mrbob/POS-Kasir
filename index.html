@@ -450,11 +450,14 @@ const BRANCH = (() => {
   const branch = Object.prototype.hasOwnProperty.call(config.daftar, slug) ? config.daftar[slug] : null;
   if (!branch) return { error: 'Cabang "' + slug + '" belum terdaftar di cabang.js. Periksa lagi alamatnya.' };
   const url = String(branch.url || '').trim();
-  if (!isValidWebAppUrl(url)) return { error: 'URL Apps Script cabang ' + branch.nama + ' belum benar. URL harus berakhir /exec.' };
+  if (!isValidWebAppUrl(url)) return { error: 'URL Apps Script cabang ' + (branch.nama || slug) + ' belum benar. URL harus berakhir /exec.' };
   const twin = Object.keys(config.daftar).find(key => key !== slug && String(config.daftar[key].url || '').trim() === url);
-  if (twin) return { error: 'Cabang ' + branch.nama + ' dan ' + config.daftar[twin].nama + ' memakai URL yang sama, jadi datanya akan tercampur. Beri tiap cabang Apps Script sendiri.' };
-  return { slug, name: branch.nama, url, logo: './' + (branch.logo || 'logo.png') };
+  if (twin) return { error: 'Cabang ' + (branch.nama || slug) + ' dan ' + (config.daftar[twin].nama || twin) + ' memakai URL yang sama, jadi datanya akan tercampur. Beri tiap cabang Apps Script sendiri.' };
+  return { slug, name: String(branch.nama || '').trim(), url, logo: './' + (branch.logo || 'logo.png') };
 })();
+
+// Nama cabang boleh kosong (dipakai untuk cabang utama).
+const withBranch = (text, separator) => BRANCH.name ? text + separator + BRANCH.name : text;
 
 // Penyimpanan di browser, dipisah per cabang.
 const storage = {
@@ -682,7 +685,7 @@ function LoginScreen({ onLogin, note }) {
   return h('div', { style: styles.loginScreen },
     h('form', { style: styles.loginCard, onSubmit: submit },
       h('img', { src: BRANCH.logo, alt: 'Logo Mr.BOB', style: styles.loginLogo }),
-      h('h1', { style: styles.loginTitle }, 'Kasir ' + BRANCH.name),
+      h('h1', { style: styles.loginTitle }, withBranch('Kasir', ' ')),
       note ? h('p', { className: 'login-note', role: 'status' }, note) : h('p', { style: styles.loginSubtitle }, 'Masuk dengan akunmu'),
       h('label', { className: 'field' }, 'Username',
         h('input', { className: 'input', value: username, onChange: e => setUsername(e.target.value), autoComplete: 'username', autoCapitalize: 'none', autoCorrect: 'off' })),
@@ -701,7 +704,7 @@ function Header({ tabs, activeTab, setActiveTab, auth, onLogout, onRefresh, load
     !isMobile && h('nav', { className: 'top-nav', 'aria-label': 'Menu utama' }, tabs.map(tab => h('button', {
       key: tab.id, onClick: () => setActiveTab(tab.id), 'aria-current': activeTab === tab.id ? 'page' : undefined
     }, h(tab.icon, { size: 18 }), tab.label))),
-    h('div', { className: 'pos-account' }, h('strong', null, BRANCH.name), h('span', null, auth.displayName + ' · ' + (ROLE_LABELS[auth.role] || auth.role))),
+    h('div', { className: 'pos-account' }, h('strong', null, BRANCH.name || 'Kasir'), h('span', null, auth.displayName + ' · ' + (ROLE_LABELS[auth.role] || auth.role))),
     h('button', { className: 'btn btn-plain btn-icon', onClick: onRefresh, disabled: loading, 'aria-label': 'Muat ulang data', title: 'Muat ulang data' },
       h(RefreshCw, { size: 18, className: loading ? 'spin' : undefined })),
     h('button', { className: 'btn btn-plain', onClick: onLogout }, 'Keluar'));
@@ -931,7 +934,7 @@ function PaySheet({ cartInfo, customerType, processing, onPay, onClose }) {
 // ===================================================================
 // STRUK
 // ===================================================================
-const receiptText = r => ['*' + 'Mr.BOB Merchandise - ' + BRANCH.name + '*', reportDateTimeLabel(r.dateTime), 'No: ' + r.transactionId, '',
+const receiptText = r => ['*' + withBranch('Mr.BOB Merchandise', ' - ') + '*', reportDateTimeLabel(r.dateTime), 'No: ' + r.transactionId, '',
   ...r.lines.map(l => l.qty + 'x ' + l.name + ' = ' + formatRupiah(l.subtotal)), '', '*Total: ' + formatRupiah(r.totalAmount) + '*', 'Bayar: ' + paymentMethodLabel(r.paymentMethod),
   ...(r.change > 0 ? ['Tunai: ' + formatRupiah(r.cashReceived), 'Kembali: ' + formatRupiah(r.change)] : []), '', 'Terima kasih!'].join('\n');
 
@@ -942,7 +945,7 @@ function printReceipt(r) {
   win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Struk ${escapeHtml(r.transactionId)}</title><style>
     @page{size:58mm auto;margin:3mm}body{font:12px/1.4 Arial,sans-serif;width:52mm;margin:0 auto;color:#000}
     h1{font-size:14px;text-align:center;margin:0}p{text-align:center;margin:2px 0 6px}.r{display:flex;justify-content:space-between;gap:8px}.b{font-weight:700;font-size:14px}hr{border:0;border-top:1px dashed #000}</style></head><body>
-    <h1>Mr.BOB Merchandise</h1><p>${escapeHtml(BRANCH.name)}<br>${escapeHtml(reportDateTimeLabel(r.dateTime))}<br>${escapeHtml(r.transactionId)}${r.cashier ? '<br>Kasir: ' + escapeHtml(r.cashier) : ''}</p><hr>
+    <h1>Mr.BOB Merchandise</h1><p>${BRANCH.name ? escapeHtml(BRANCH.name) + '<br>' : ''}${escapeHtml(reportDateTimeLabel(r.dateTime))}<br>${escapeHtml(r.transactionId)}${r.cashier ? '<br>Kasir: ' + escapeHtml(r.cashier) : ''}</p><hr>
     ${r.lines.map(l => row(l.qty + 'x ' + l.name, formatRupiah(l.subtotal))).join('')}<hr>${row('Total', formatRupiah(r.totalAmount), true)}${row('Bayar', paymentMethodLabel(r.paymentMethod))}
     ${r.change > 0 ? row('Tunai', formatRupiah(r.cashReceived)) + row('Kembali', formatRupiah(r.change)) : ''}<hr><p>Terima kasih!</p>
     <script>window.onload=function(){window.print()}<\/script></body></html>`);
@@ -1448,7 +1451,7 @@ function exportSalesReportPdf({ summary, txs, productSales, bundleSales, periodT
         : 'Semua tanggal';
   const filename = `laporan-penjualan-${localDateInputValue()}.pdf`;
   openPrintableReport({
-    title: 'Laporan Penjualan ' + BRANCH.name,
+    title: withBranch('Laporan Penjualan', ' '),
     subtitle: `Periode: ${dateRange}`,
     filename,
     cards: [
@@ -1505,7 +1508,7 @@ function exportFinancialReportPdf({ summary, filteredCashFlows, walletGroups, wa
     : walletGroups.find(wallet => wallet.id === walletFilter)?.label || 'Dompet dipilih';
   const filename = `laporan-keuangan-${localDateInputValue()}.pdf`;
   openPrintableReport({
-    title: 'Laporan Keuangan ' + BRANCH.name,
+    title: withBranch('Laporan Keuangan', ' '),
     subtitle: `Filter dompet: ${selectedWallet}`,
     filename,
     cards: [
