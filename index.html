@@ -50,6 +50,7 @@
   .btn-plain { background: #fff; color: var(--ink); border-color: var(--line); }
   .btn-soft { background: var(--blue-soft); color: var(--blue); }
   .btn-link-danger { background: none; color: var(--red); margin-top: 10px; }
+  .btn-danger { background: #fff; color: var(--red); border-color: #f3b4b4; } .two .btn-big { padding: 0 8px; font-size: 15px; }
   .btn-icon { width: 44px; padding: 0; flex-shrink: 0; } .btn-block { width: 100%; } .btn-big { min-height: 50px; font-size: 16px; }
   .chips { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding: 2px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
   .chips.wrap { flex-wrap: wrap; margin-bottom: 10px; }
@@ -875,7 +876,7 @@ function KasirTab({ products, bundles, categories, cart, setCart, customerType, 
     pending && !payOpen && !processing && h(Sheet, { title: 'Pembayaran belum pasti tersimpan' },
       h('p', { className: 'lead' }, 'Koneksi putus saat menyimpan pembayaran ', h('strong', null, formatRupiah(pending.data.expectedTotal)), '.'),
       h('p', { className: 'muted' }, 'Tekan "Kirim lagi". Kalau ternyata sudah tersimpan, transaksinya tidak akan dobel.'),
-      h('button', { className: 'btn btn-primary btn-block btn-big', onClick: () => send(pending) }, 'Kirim lagi'),
+      h('button', { className: 'btn btn-primary btn-block btn-big', onClick: () => send({ ...pending, data: { ...pending.data, retry: true } }) }, 'Kirim lagi'),
       h('button', { className: 'btn btn-plain btn-block', style: { marginTop: 8 }, onClick: cancelPending }, 'Pelanggan batal bayar')),
     processing && !payOpen && h(Sheet, { title: 'Memproses' }, h('div', { style: { ...styles.loadingState, padding: '24px 0' } }, h(Loader2, { size: 28, className: 'spin' }), 'Tunggu sebentar...')),
     receipt && !processing && h(ReceiptSheet, { receipt, onVoid: voidReceipt, onClose: () => setReceipt(null) }));
@@ -952,16 +953,19 @@ function printReceipt(r) {
   win.document.close();
 }
 
+const SHOW_RECEIPT_SHARE = false; // ubah jadi true untuk menampilkan tombol Cetak struk dan WhatsApp
+
 function ReceiptSheet({ receipt, onVoid, onClose }) {
-  return h(Sheet, { title: 'Transaksi tersimpan', onClose, footer: h('button', { className: 'btn btn-primary btn-block btn-big', onClick: onClose }, 'Transaksi baru') },
+  return h(Sheet, { title: 'Transaksi tersimpan', onClose, footer: h('div', { className: 'two' },
+    h('button', { className: 'btn btn-danger btn-big', onClick: onVoid }, 'Batalkan transaksi'),
+    h('button', { className: 'btn btn-primary btn-big', onClick: onClose }, 'Transaksi baru')) },
     h('div', { className: 'done-mark' }, h(Check, { size: 30, color: '#fff' })),
     h('div', { className: 'pay-total' }, h('span', null, receipt.change > 0 ? 'Kembalian' : paymentMethodLabel(receipt.paymentMethod)),
       h('strong', null, formatRupiah(receipt.change > 0 ? receipt.change : receipt.totalAmount)),
       receipt.change > 0 && h('span', null, 'Total ' + formatRupiah(receipt.totalAmount) + ' · Diterima ' + formatRupiah(receipt.cashReceived))),
-    h('div', { className: 'two' },
+    SHOW_RECEIPT_SHARE && h('div', { className: 'two' },
       h('button', { className: 'btn btn-plain', onClick: () => printReceipt(receipt) }, 'Cetak struk'),
-      h('a', { className: 'btn btn-plain', href: 'https://wa.me/?text=' + encodeURIComponent(receiptText(receipt)), target: '_blank', rel: 'noopener' }, 'Kirim WhatsApp')),
-    h('button', { className: 'btn btn-link-danger btn-block', onClick: onVoid }, 'Salah pencet? Batalkan transaksi'));
+      h('a', { className: 'btn btn-plain', href: 'https://wa.me/?text=' + encodeURIComponent(receiptText(receipt)), target: '_blank', rel: 'noopener' }, 'Kirim WhatsApp')));
 }
 
 // ===================================================================
