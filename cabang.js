@@ -16,7 +16,7 @@ window.POS_CABANG = {
     academia: {
       nama: 'Academia',
       logo: 'logo-academia.png',
-      url: 'TEMPEL_URL_WEB_APP_CABANG_DI_SINI'
+      url: 'https://script.google.com/macros/s/AKfycbyLr9Hp3DS56dIKg0dka6UBO2PYSmyWPzY3LCBeqxVL0RwZC8hF9jXATLz8bhbfdJLq3w/exec'
     },
 
     // Contoh cabang baru. Hapus tanda // di depan 4 baris ini, lalu isi.
