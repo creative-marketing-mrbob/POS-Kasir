@@ -107,6 +107,12 @@
   .stock-list { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; } .stock-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; } .stock-row + .stock-row { border-top: 1px solid var(--soft); }
   .stock-info { flex: 1; min-width: 0; } .stock-info strong, .stock-info span { display: block; line-height: 1.4; } .stock-info strong { font-size: 14.5px; } .stock-info span { color: var(--muted); font-size: 12.5px; }
   .stock-qty { min-width: 56px; text-align: center; color: #15803d; } .stock-qty strong { display: block; font-size: 20px; line-height: 1.2; } .stock-qty span { color: var(--muted); font-size: 11.5px; } .stock-qty.low strong { color: var(--red); } .stock-actions { display: flex; gap: 8px; }
+  .stock-qty.gudang { color: var(--muted); } .stock-nums { display: flex; gap: 8px; }
+  .move-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--soft); } .move-row .input { width: 76px; margin: 0; text-align: center; }
+  .stock-tools { display: flex; gap: 10px; margin-bottom: 12px; }
+  .tool { flex: 1; min-height: 60px; padding: 10px 14px; border: 1px solid var(--blue); border-radius: 12px; background: var(--blue-soft); color: var(--blue); text-align: left; cursor: pointer; }
+  .tool strong, .tool span { display: block; } .tool strong { font-size: 15px; } .tool span { font-size: 12px; line-height: 1.35; }
+  .stock-info .diff { color: var(--red); font-weight: 600; }
   .history { margin: 20px 0; } .history summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; } .history .stock-row { background: #fff; border: 1px solid var(--line); margin-bottom: 6px; border-radius: 9px; } .history .stock-qty strong { font-size: 15px; white-space: nowrap; }
 
   @media (max-width: 768px) {
@@ -115,7 +121,7 @@
     .kasir { grid-template-columns: minmax(0, 1fr); } .kasir.has-cart { padding-bottom: 72px; } .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .sheet-overlay { align-items: flex-end; padding: 0; } .sheet { max-width: none; max-height: 92vh; max-height: 92dvh; border-radius: 16px 16px 0 0; }
     .bar { flex-direction: column; align-items: stretch; gap: 0; } .stock-filter { flex-wrap: wrap; } .cart-lines + .btn { margin-top: 14px; } .bar-actions { margin-bottom: 10px; } .bar-actions .btn { flex: 1; }
-    .stock-row { flex-wrap: wrap; } .stock-info { flex-basis: 60%; } .stock-list .stock-actions { width: 100%; } .stock-actions .btn:not(.btn-icon) { flex: 1; }
+    .stock-row { flex-wrap: wrap; } .stock-info { flex-basis: 40%; } .stock-nums .stock-qty { min-width: 44px; } .stock-list .stock-actions { width: 100%; } .stock-actions .btn:not(.btn-icon) { flex: 1; }
   }
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
 </style>
@@ -580,6 +586,8 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [oldBackend, setOldBackend] = useState(false);
+  const [hasGudang, setHasGudang] = useState(false);
+  const loadSeq = useRef(0);
   const [globalError, setGlobalError] = useState('');
   const [toast, setToast] = useState(null);
   const [cart, setCart] = useState(() => storage.get('cart') || []);
@@ -600,21 +608,35 @@ function App() {
     setToast({ message, type });
     toastTimer.current = setTimeout(() => setToast(null), type === 'error' ? 6000 : 2800);
   }, []);
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setGlobalError('');
+  // silent = sinkron di belakang layar, tanpa indikator dan tanpa pesan error.
+  const loadAllData = useCallback(async silent => {
+    const quiet = silent === true;
+    const seq = ++loadSeq.current;
+    if (!quiet) { setLoading(true); setGlobalError(''); }
     try {
       const data = await api.callGet('getAllData');
+      if (seq !== loadSeq.current) return; // sudah ada permintaan yang lebih baru
       setProducts(data.products || []);
       setCategories(data.categories || []);
       setBundles(data.bundles || []);
       setOldBackend(!(data.apiVersion >= 2));
+      setHasGudang(data.apiVersion >= 3);
       setLoaded(true);
+      setGlobalError('');
     } catch (err) {
-      if (!err.auth) setGlobalError('Gagal memuat data. ' + err.message);
-    } finally { setLoading(false); }
+      if (!err.auth && !quiet) setGlobalError('Gagal memuat data. ' + err.message);
+    } finally { if (!quiet) setLoading(false); }
   }, [api]);
   useEffect(() => { if (auth) loadAllData(); }, [auth, loadAllData]);
+  // HP lain ikut berubah: muat ulang tiap 20 detik dan begitu aplikasi dibuka lagi.
+  useEffect(() => {
+    if (!auth) return;
+    const sync = () => { if (document.visibilityState === 'visible') loadAllData(true); };
+    const timer = setInterval(sync, 20000);
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('online', sync);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync); window.removeEventListener('online', sync); };
+  }, [auth, loadAllData]);
 
   const handleLogin = data => {
     const nextAuth = { token: data.token, username: data.username, displayName: data.displayName, role: data.role };
@@ -652,8 +674,8 @@ function App() {
         h('button', { className: 'btn btn-plain', onClick: loadAllData }, 'Coba lagi')),
       !loaded ? loading && h('div', { style: styles.loadingState }, h(Loader2, { size: 28, className: 'spin' }), h('p', null, 'Memuat data...'))
         : h(React.Fragment, null,
-          activeTab === 'kasir' && h(KasirTab, { ...common, products, bundles, categories, cart, setCart, customerType, setCustomerType, oldBackend, reload: loadAllData }),
-          activeTab === 'stok' && h(StokTab, { ...common, products, categories, bundles, onChange: loadAllData, role: auth.role }),
+          activeTab === 'kasir' && h(KasirTab, { ...common, hasGudang, products, bundles, categories, cart, setCart, customerType, setCustomerType, oldBackend, reload: loadAllData }),
+          activeTab === 'stok' && h(StokTab, { ...common, hasGudang, products, categories, bundles, onChange: loadAllData, role: auth.role }),
           activeTab === 'penjualan' && h(SalesReportTab, { ...common, products, bundles, role: auth.role, canEdit: isAdmin, onStockChange: loadAllData }),
           activeTab === 'keuangan' && h(FinancialReportTab, { api, canEdit: isAdmin, isMobile }),
           activeTab === 'staff' && h(StaffTab, { api, showToast, me: auth.username }))),
@@ -747,7 +769,7 @@ function Stepper({ name, qty, onMinus, onPlus, plusDisabled }) {
 // ===================================================================
 // KASIR
 // ===================================================================
-function KasirTab({ products, bundles, categories, cart, setCart, customerType, setCustomerType, api, reload, oldBackend, showToast, isMobile }) {
+function KasirTab({ hasGudang, products, bundles, categories, cart, setCart, customerType, setCustomerType, api, reload, oldBackend, showToast, isMobile }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all'); // all | bundle | CategoryID
   const [cartOpen, setCartOpen] = useState(false);
@@ -843,7 +865,7 @@ function KasirTab({ products, bundles, categories, cart, setCart, customerType, 
     h('section', { 'aria-label': 'Daftar barang' },
       h('div', { className: 'search' }, h(Search, { size: 18, color: '#64748b' }),
         h('input', { type: 'search', placeholder: 'Cari barang...', 'aria-label': 'Cari barang', value: search, onChange: e => setSearch(e.target.value) })),
-      h('div', { className: 'chips' }, [{ id: 'all', label: 'Semua' }, ...categories.map(c => ({ id: c.CategoryID, label: c.CategoryName })), ...(bundles.some(b => !isHiddenItem(b)) ? [{ id: 'bundle', label: 'Paket' }] : [])]
+      h('div', { className: 'chips' }, [{ id: 'all', label: 'Semua' }, ...categories.filter(c => products.some(p => p.CategoryID === c.CategoryID && !isHiddenItem(p))).map(c => ({ id: c.CategoryID, label: c.CategoryName })), ...(bundles.some(b => !isHiddenItem(b)) ? [{ id: 'bundle', label: 'Paket' }] : [])]
         .map(chip => h('button', { key: chip.id, className: 'chip', 'aria-pressed': filter === chip.id, onClick: () => { setFilter(chip.id); setSearch(''); } }, chip.label))),
       h('div', { className: 'catalog' },
         catalog.length === 0 && h('div', { style: styles.emptyState }, 'Barang tidak ditemukan.'),
@@ -857,7 +879,7 @@ function KasirTab({ products, bundles, categories, cart, setCart, customerType, 
               !isProduct && h('span', { className: 'tag' }, 'Paket'),
               h('span', { className: 'card-name' }, entry.name),
               h('span', { className: 'card-price' }, formatRupiah(unitPriceOf(entry.item, entry.type, customerType))),
-              h('span', { className: 'card-stock' + (rest <= 5 ? ' low' : '') }, isProduct ? (rest <= 0 ? 'Stok habis' : 'Sisa ' + rest) : rest > 0 ? 'Sisa ' + rest + ' paket' : 'Isi perlu diganti')),
+              h('span', { className: 'card-stock' + (rest <= 5 ? ' low' : '') }, isProduct ? (rest <= 0 ? (hasGudang && Number(entry.item.StockGudang) > 0 ? 'Habis · gudang ' + Number(entry.item.StockGudang) : 'Stok habis') : 'Sisa ' + rest) : rest > 0 ? 'Sisa ' + rest + ' paket' : 'Isi perlu diganti')),
             qty > 0 && h(Stepper, { name: entry.name, qty, onMinus: () => removeOne(entry.type, entry.id), onPlus: () => add(entry), plusDisabled: soldOut }));
         }))),
     !isMobile && h('aside', { className: 'cart-side', 'aria-label': 'Keranjang' },
@@ -971,20 +993,23 @@ function ReceiptSheet({ receipt, onVoid, onClose }) {
 // ===================================================================
 // STOK
 // ===================================================================
-function StokTab({ products, categories, bundles, api, onChange, showToast, role, isMobile }) {
+function StokTab({ hasGudang, products, categories, bundles, api, onChange, showToast, role, isMobile }) {
   const isAdmin = role === 'admin';
   const canStock = role !== 'guest';
   const [view, setView] = useState('produk');
-  const [filter, setFilter] = useState('active'); // active | low | hidden
+  const [filter, setFilter] = useState('active'); // active | low
   const [search, setSearch] = useState('');
   const [stocking, setStocking] = useState(null);
+  const [moving, setMoving] = useState(false);
+  const [counting, setCounting] = useState(false);
   const [editing, setEditing] = useState(null); // 'new' | product
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [busyId, setBusyId] = useState('');
   const categoryName = id => categories.find(c => c.CategoryID === id)?.CategoryName || '-';
   const active = products.filter(p => !isHiddenItem(p));
   const isLow = p => Number(p.Stock) <= 5;
-  const groups = { active, low: active.filter(isLow), hidden: products.filter(isHiddenItem) };
+  const groups = { active, low: active.filter(isLow) };
+  const archivedCount = products.filter(isHiddenItem).length + bundles.filter(isHiddenItem).length;
   const list = groups[filter].filter(p => String(p.ProductName || '').toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => byName(a.ProductName, b.ProductName));
 
   const run = async (action, data, message) => {
@@ -993,12 +1018,20 @@ function StokTab({ products, categories, bundles, api, onChange, showToast, role
   };
   const toggleHidden = async (type, id, name, hidden) => {
     setBusyId(id);
-    await run('setHidden', { type, id, hidden }, name + (hidden ? ' disembunyikan dari kasir' : ' tampil lagi di kasir'));
+    await run('setHidden', { type, id, hidden }, name + (hidden ? ' dipindah ke Arsip' : ' dikeluarkan dari Arsip'));
     setBusyId('');
   };
-  const viewSwitch = h('div', { className: 'segment', role: 'group', 'aria-label': 'Jenis barang', style: { maxWidth: 320 } },
-    [['produk', 'Barang'], ['bundle', 'Paket']].map(([id, label]) => h('button', { key: id, 'aria-pressed': view === id, onClick: () => setView(id) }, label)));
+  const productForm = () => editing && h(ProductFormModal, {
+      hasGudang,
+      categories, initialData: editing === 'new' ? null : editing, onClose: () => setEditing(null),
+      onSubmit: async data => { if (await run(editing === 'new' ? 'addProduct' : 'updateProduct', editing === 'new' ? data : { ...data, productId: editing.ProductID }, editing === 'new' ? 'Barang ditambahkan' : 'Barang diperbarui')) setEditing(null); },
+      onDelete: async () => { if (confirm('Hapus "' + editing.ProductName + '"? Barang yang dihapus tidak bisa ditampilkan lagi dari aplikasi. Kalau cuma berhenti dijual, pakai Arsipkan.') && await run('deleteProduct', { productId: editing.ProductID }, 'Barang dihapus')) setEditing(null); }
+    });
+  const viewSwitch = h('div', { className: 'segment', role: 'group', 'aria-label': 'Jenis barang', style: { maxWidth: 420 } },
+    [['produk', 'Barang'], ['bundle', 'Paket'], ['arsip', 'Arsip (' + archivedCount + ')']].map(([id, label]) => h('button', { key: id, 'aria-pressed': view === id, onClick: () => setView(id) }, label)));
   if (view === 'bundle') return h('div', null, viewSwitch, h(BundlingTab, { bundles, products, api, onChange, showToast, canEdit: isAdmin, canHide: canStock, toggleHidden, busyId, isMobile }));
+  if (view === 'arsip') return h('div', null, viewSwitch, h(ArchiveTab, { hasGudang, products, bundles, canRestore: canStock, toggleHidden, busyId,
+    canEdit: isAdmin, onEdit: setEditing }), productForm());
 
   return h('div', null, viewSwitch,
     h('div', { className: 'bar' },
@@ -1006,46 +1039,176 @@ function StokTab({ products, categories, bundles, api, onChange, showToast, role
       isAdmin && h('div', { className: 'bar-actions' },
         h('button', { className: 'btn btn-plain', onClick: () => setShowAddCategory(true) }, h(Plus, { size: 16 }), 'Kategori'),
         h('button', { className: 'btn btn-primary', onClick: () => setEditing('new') }, h(Plus, { size: 16 }), 'Barang baru'))),
-    h('div', { className: 'chips stock-filter' }, [['active', 'Dijual'], ['low', 'Hampir habis'], ['hidden', 'Disembunyikan']].map(([id, label]) =>
+    hasGudang && canStock && h('div', { className: 'stock-tools' },
+      h('button', { className: 'tool', onClick: () => setMoving(true) }, h('strong', null, 'Pindah barang'), h('span', null, 'Gudang ↔ venue')),
+      isAdmin && h('button', { className: 'tool', onClick: () => setCounting(true) }, h('strong', null, 'Opname'), h('span', null, 'Hitung banyak barang sekaligus'))),
+    !hasGudang && isAdmin && h('p', { className: 'muted' }, 'Stok gudang aktif setelah Apps Script cabang ini diperbarui (lihat PANDUAN.md).'),
+    h('div', { className: 'chips stock-filter' }, [['active', 'Dijual'], ['low', hasGudang ? 'Venue menipis' : 'Hampir habis']].map(([id, label]) =>
       h('button', { key: id, className: 'chip', 'aria-pressed': filter === id, onClick: () => setFilter(id) }, label + ' (' + groups[id].length + ')'))),
     h('div', { className: 'stock-list' },
-      list.length === 0 && h('div', { style: styles.emptyState }, filter === 'hidden' ? 'Belum ada barang yang disembunyikan.' : filter === 'low' ? 'Semua stok aman.' : 'Barang tidak ditemukan.'),
+      list.length === 0 && h('div', { style: styles.emptyState }, filter === 'low' ? 'Semua stok aman.' : 'Barang tidak ditemukan.'),
       list.map(p => h('div', { key: p.ProductID, className: 'stock-row' },
         h('div', { className: 'stock-info' }, h('strong', null, p.ProductName),
           h('span', null, categoryName(p.CategoryID) + ' · Umum ' + formatRupiah(p.PriceUmum) + ' · Karyawan ' + formatRupiah(p.PriceKaryawan))),
-        h('div', { className: 'stock-qty' + (isLow(p) ? ' low' : '') }, h('strong', null, Number(p.Stock) || 0), h('span', null, 'stok')),
+        h('div', { className: 'stock-nums' },
+          h('div', { className: 'stock-qty' + (isLow(p) ? ' low' : '') }, h('strong', null, Number(p.Stock) || 0), h('span', null, hasGudang ? 'venue' : 'stok')),
+          hasGudang && h('div', { className: 'stock-qty gudang' }, h('strong', null, Number(p.StockGudang) || 0), h('span', null, 'gudang'))),
         canStock && h('div', { className: 'stock-actions' },
           h('button', { className: 'btn btn-soft', onClick: () => setStocking(p), 'aria-label': 'Stok masuk ' + p.ProductName }, h(Plus, { size: 16 }), 'Stok masuk'),
-          h('button', { className: 'btn btn-plain', disabled: busyId === p.ProductID, 'aria-label': (isHiddenItem(p) ? 'Tampilkan ' : 'Sembunyikan ') + p.ProductName, onClick: () => toggleHidden('product', p.ProductID, p.ProductName, !isHiddenItem(p)) }, isHiddenItem(p) ? 'Tampilkan' : 'Sembunyikan'),
+          h('button', { className: 'btn btn-plain', disabled: busyId === p.ProductID, 'aria-label': 'Arsipkan ' + p.ProductName, onClick: () => toggleHidden('product', p.ProductID, p.ProductName, true) }, 'Arsipkan'),
           isAdmin && h('button', { className: 'btn btn-plain btn-icon', onClick: () => setEditing(p), 'aria-label': 'Edit ' + p.ProductName, title: 'Edit' }, h(Edit2, { size: 16 })))))),
-    stocking && h(StockSheet, { product: stocking, isAdmin, api, onClose: () => setStocking(null), onDone: message => { setStocking(null); showToast(message); onChange(); }, onUncertain: onChange }),
-    editing && h(ProductFormModal, {
-      categories, initialData: editing === 'new' ? null : editing, onClose: () => setEditing(null),
-      onSubmit: async data => { if (await run(editing === 'new' ? 'addProduct' : 'updateProduct', editing === 'new' ? data : { ...data, productId: editing.ProductID }, editing === 'new' ? 'Barang ditambahkan' : 'Barang diperbarui')) setEditing(null); },
-      onDelete: async () => { if (confirm('Hapus "' + editing.ProductName + '"? Barang yang dihapus tidak bisa ditampilkan lagi dari aplikasi. Kalau cuma berhenti dijual, pakai Sembunyikan.') && await run('deleteProduct', { productId: editing.ProductID }, 'Barang dihapus')) setEditing(null); }
-    }),
+    stocking && h(StockSheet, { hasGudang, product: stocking, isAdmin, api, onClose: () => setStocking(null), onDone: message => { setStocking(null); showToast(message); onChange(); }, onUncertain: onChange }),
+    productForm(),
+    counting && h(CountSheet, { products: active, api, onClose: () => setCounting(false), onDone: message => { setCounting(false); showToast(message); onChange(); }, onUncertain: onChange }),
+    moving && h(MoveSheet, { products: active, api, onClose: () => setMoving(false), onDone: message => { setMoving(false); showToast(message); onChange(); }, onUncertain: onChange }),
     showAddCategory && h(CategoryFormModal, { onClose: () => setShowAddCategory(false), onSubmit: async name => { if (await run('addCategory', { categoryName: name }, 'Kategori ditambahkan')) setShowAddCategory(false); } }));
 }
 
-function StockSheet({ product, isAdmin, api, onClose, onDone, onUncertain }) {
+// Barang dan paket yang diarsipkan. Cukup dikeluarkan dari arsip untuk dijual lagi.
+function ArchiveTab({ hasGudang, products, bundles, canRestore, canEdit, onEdit, toggleHidden, busyId }) {
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const list = [
+    ...products.filter(isHiddenItem).map(p => ({ type: 'product', id: p.ProductID, name: p.ProductName, item: p,
+      info: 'Barang · Umum ' + formatRupiah(p.PriceUmum) + ' · Karyawan ' + formatRupiah(p.PriceKaryawan) + (hasGudang ? ' · Venue ' + (Number(p.Stock) || 0) + ' · Gudang ' + (Number(p.StockGudang) || 0) : ' · Stok ' + (Number(p.Stock) || 0)) })),
+    ...bundles.filter(isHiddenItem).map(b => ({ type: 'bundle', id: b.bundleId, name: b.bundleName, item: b,
+      info: 'Paket · Umum ' + formatRupiah(b.priceUmum) + ' · Karyawan ' + formatRupiah(b.priceKaryawan) }))
+  ].filter(e => String(e.name || '').toLowerCase().includes(term)).sort((a, b) => byName(a.name, b.name));
+  return h('div', null,
+    h('p', { className: 'muted' }, 'Yang diarsipkan tidak tampil di kasir dan daftar stok. Data dan riwayat penjualannya tetap ada.'),
+    h('div', { className: 'search' }, h(Search, { size: 18, color: '#64748b' }), h('input', { type: 'search', placeholder: 'Cari di arsip...', 'aria-label': 'Cari di arsip', value: search, onChange: e => setSearch(e.target.value) })),
+    h('div', { className: 'stock-list' },
+      list.length === 0 && h('div', { style: styles.emptyState }, term ? 'Tidak ditemukan di arsip.' : 'Arsip masih kosong.'),
+      list.map(e => h('div', { key: e.type + e.id, className: 'stock-row' },
+        h('div', { className: 'stock-info' }, h('strong', null, e.name), h('span', null, e.info)),
+        canRestore && h('div', { className: 'stock-actions' },
+          h('button', { className: 'btn btn-soft', disabled: busyId === e.id, 'aria-label': 'Keluarkan ' + e.name + ' dari arsip', onClick: () => toggleHidden(e.type, e.id, e.name, false) }, 'Keluarkan dari arsip'),
+          canEdit && e.type === 'product' && h('button', { className: 'btn btn-plain btn-icon', onClick: () => onEdit(e.item), 'aria-label': 'Edit ' + e.name, title: 'Edit' }, h(Edit2, { size: 16 })))))));
+}
+
+// Opname: isi hasil hitung fisik untuk banyak barang, simpan sekali. Yang kosong tidak diubah.
+function CountSheet({ products, api, onClose, onDone, onUncertain }) {
+  const [location, setLocation] = useState('venue');
+  const [counts, setCounts] = useState({}); // id -> { value, seen }
+  const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const requestIds = useRef({});
+  const recorded = p => Number(location === 'gudang' ? p.StockGudang : p.Stock) || 0;
+  const items = products.filter(p => counts[p.ProductID]).map(p => ({ productId: p.ProductID, counted: Number(counts[p.ProductID].value), seen: counts[p.ProductID].seen }));
+  const different = items.filter(i => i.counted !== i.seen).length;
+  const list = products.filter(p => String(p.ProductName || '').toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => byName(a.ProductName, b.ProductName));
+  // Angka tercatat dikunci saat mulai diketik, supaya penjualan setelahnya tetap terhitung.
+  const type = (p, raw) => {
+    const value = raw.replace(/\D/g, '').slice(0, 6);
+    setCounts(prev => {
+      const next = { ...prev };
+      if (value === '') delete next[p.ProductID];
+      else next[p.ProductID] = { value, seen: prev[p.ProductID] ? prev[p.ProductID].seen : recorded(p) };
+      return next;
+    });
+  };
+  const switchTo = id => {
+    if (id === location || (items.length && !confirm('Angka yang sudah diisi belum disimpan. Pindah lokasi dan kosongkan?'))) return;
+    setLocation(id); setCounts({}); setError('');
+  };
+  const close = () => { if (!items.length || confirm('Angka opname belum disimpan. Tutup saja?')) onClose(); };
+  const save = async () => {
+    setSaving(true); setError('');
+    const data = { location, items };
+    const signature = JSON.stringify(data);
+    requestIds.current[signature] = requestIds.current[signature] || newId();
+    try {
+      await api.callPost('countStock', data, requestIds.current[signature]);
+      onDone('Opname ' + location + ' tersimpan: ' + items.length + ' barang, ' + different + ' selisih');
+    } catch (err) {
+      setSaving(false);
+      setError(err.uncertain ? err.message + ' Tekan Simpan lagi tanpa mengubah angka, tidak akan dobel.' : err.message);
+      if (err.uncertain) onUncertain();
+    }
+  };
+  return h(Sheet, { title: 'Opname stok', onClose: saving ? null : close, footer: h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !items.length || saving, onClick: save },
+    saving ? 'Menyimpan...' : items.length ? 'Simpan ' + items.length + ' barang' + (different ? ' · ' + different + ' selisih' : '') : 'Isi hasil hitung dulu') },
+    h('div', { className: 'segment', role: 'group', 'aria-label': 'Lokasi opname', style: { padding: '0 0 10px' } }, [['venue', 'Di venue'], ['gudang', 'Di gudang']].map(([id, label]) =>
+      h('button', { key: id, 'aria-pressed': location === id, onClick: () => switchTo(id) }, label))),
+    h('p', { className: 'muted' }, 'Isi jumlah yang benar-benar ada. Yang dikosongkan tidak diubah. Stok ' + (location === 'venue' ? 'gudang' : 'venue') + ' tidak ikut berubah.'),
+    h('div', { className: 'search' }, h(Search, { size: 18, color: '#64748b' }), h('input', { type: 'search', placeholder: 'Cari barang...', 'aria-label': 'Cari barang yang dihitung', value: search, onChange: e => setSearch(e.target.value) })),
+    error && h('div', { className: 'issue', role: 'alert' }, error),
+    list.map(p => {
+      const entry = counts[p.ProductID];
+      const diff = entry ? Number(entry.value) - entry.seen : 0;
+      return h('div', { key: p.ProductID, className: 'move-row' },
+        h('div', { className: 'stock-info' }, h('strong', null, p.ProductName),
+          h('span', { className: diff ? 'diff' : undefined }, 'Tercatat ' + (entry ? entry.seen : recorded(p)) + (!entry ? '' : diff === 0 ? ' · Cocok' : diff > 0 ? ' · Lebih ' + diff : ' · Kurang ' + -diff))),
+        h('input', { className: 'input', inputMode: 'numeric', placeholder: '-', 'aria-label': 'Hasil hitung ' + p.ProductName, value: entry ? entry.value : '', onChange: e => type(p, e.target.value) }));
+    }));
+}
+
+// Pindahkan banyak barang sekaligus antara gudang dan venue.
+function MoveSheet({ products, api, onClose, onDone, onUncertain }) {
+  const [to, setTo] = useState('venue');
+  const [qty, setQty] = useState({});
+  const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const requestIds = useRef({});
+  const venue = p => Number(p.Stock) || 0;
+  const gudang = p => Number(p.StockGudang) || 0;
+  const available = p => Math.max(0, to === 'venue' ? gudang(p) : venue(p));
+  const items = products.filter(p => Number(qty[p.ProductID]) > 0).map(p => ({ productId: p.ProductID, qty: Number(qty[p.ProductID]) }));
+  const tooMany = products.filter(p => Number(qty[p.ProductID]) > available(p));
+  const total = items.reduce((sum, item) => sum + item.qty, 0);
+  const list = products.filter(p => String(p.ProductName || '').toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => byName(a.ProductName, b.ProductName));
+  const fillAll = () => setQty(Object.fromEntries(products.filter(p => venue(p) > 0).map(p => [p.ProductID, String(venue(p))])));
+  const save = async () => {
+    setSaving(true); setError('');
+    const data = { to, items };
+    const signature = JSON.stringify(data);
+    requestIds.current[signature] = requestIds.current[signature] || newId();
+    try {
+      await api.callPost('transferStock', data, requestIds.current[signature]);
+      onDone(total + ' pcs ' + (to === 'venue' ? 'dibawa ke venue' : 'kembali ke gudang'));
+    } catch (err) {
+      setSaving(false);
+      setError(err.uncertain ? err.message + ' Tekan tombol pindah lagi tanpa mengubah angka, tidak akan dobel.' : err.message);
+      if (err.uncertain) onUncertain();
+    }
+  };
+  return h(Sheet, { title: 'Pindah barang', onClose: saving ? null : onClose, footer: h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !items.length || tooMany.length > 0 || saving, onClick: save },
+    saving ? 'Menyimpan...' : total ? 'Pindahkan ' + total + ' pcs' : 'Isi jumlah dulu') },
+    h('div', { className: 'segment', role: 'group', 'aria-label': 'Arah pindah', style: { padding: '0 0 14px' } }, [['venue', 'Bawa ke venue'], ['gudang', 'Kembali ke gudang']].map(([id, label]) =>
+      h('button', { key: id, 'aria-pressed': to === id, onClick: () => { setTo(id); setQty({}); setError(''); } }, label))),
+    to === 'gudang' && h('button', { className: 'btn btn-plain btn-block', style: { marginBottom: 10 }, onClick: fillAll }, 'Isi semua sisa venue'),
+    h('div', { className: 'search' }, h(Search, { size: 18, color: '#64748b' }), h('input', { type: 'search', placeholder: 'Cari barang...', 'aria-label': 'Cari barang yang dipindah', value: search, onChange: e => setSearch(e.target.value) })),
+    tooMany.length > 0 && h('div', { className: 'issue', role: 'alert' }, 'Melebihi stok: ' + tooMany.map(p => p.ProductName).join(', ')),
+    error && h('div', { className: 'issue', role: 'alert' }, error),
+    list.map(p => h('div', { key: p.ProductID, className: 'move-row' },
+      h('div', { className: 'stock-info' }, h('strong', null, p.ProductName), h('span', null, 'Gudang ' + gudang(p) + ' · Venue ' + venue(p))),
+      h('input', { className: 'input', inputMode: 'numeric', placeholder: '0', 'aria-label': 'Jumlah ' + p.ProductName, disabled: !available(p) && !qty[p.ProductID], value: qty[p.ProductID] || '',
+        onChange: e => setQty({ ...qty, [p.ProductID]: e.target.value.replace(/\D/g, '').slice(0, 6) }) }))));
+}
+
+function StockSheet({ hasGudang, product, isAdmin, api, onClose, onDone, onUncertain }) {
   const [mode, setMode] = useState('in');
   const [value, setValue] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const requestIds = useRef({});
-  const stock = Number(product.Stock) || 0;
+  const [location, setLocation] = useState(hasGudang ? 'gudang' : 'venue');
+  const stock = Number(location === 'gudang' ? product.StockGudang : product.Stock) || 0;
+  const placeName = location === 'gudang' ? 'gudang' : 'venue';
   const amount = value === '' ? null : Number(value);
   const valid = amount !== null && (mode === 'in' ? amount > 0 : amount !== stock);
   const after = amount === null ? stock : mode === 'in' ? stock + amount : amount;
   const save = async () => {
     setSaving(true); setError('');
-    const data = mode === 'in' ? { productId: product.ProductID, qty: amount, notes } : { productId: product.ProductID, counted: amount, seen: stock, notes };
+    const data = mode === 'in' ? { productId: product.ProductID, qty: amount, notes, location } : { productId: product.ProductID, counted: amount, seen: stock, notes, location };
     const signature = mode + JSON.stringify(data);
     requestIds.current[signature] = requestIds.current[signature] || newId();
     try {
       const result = await api.callPost(mode === 'in' ? 'stockIn' : 'correctStock', data, requestIds.current[signature]);
-      onDone(product.ProductName + ': stok sekarang ' + result.newStock);
+      onDone(product.ProductName + ': stok ' + (hasGudang ? placeName + ' ' : '') + 'sekarang ' + result.newStock);
     } catch (err) {
       setSaving(false);
       setError(err.uncertain ? err.message + ' Tekan Simpan lagi tanpa mengubah angka, tidak akan dobel.' : err.message);
@@ -1055,19 +1218,21 @@ function StockSheet({ product, isAdmin, api, onClose, onDone, onUncertain }) {
   return h(Sheet, { title: mode === 'in' ? 'Stok masuk' : 'Hitung ulang stok', onClose: saving ? null : onClose, footer: h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !valid || saving, onClick: save }, saving ? 'Menyimpan...' : 'Simpan') },
     h('p', { className: 'lead' }, product.ProductName),
     isAdmin && h('div', { className: 'segment', role: 'group', 'aria-label': 'Cara ubah stok', style: { padding: '0 0 14px' } }, [['in', 'Barang datang'], ['count', 'Hitung ulang']].map(([id, label]) =>
-      h('button', { key: id, 'aria-pressed': mode === id, onClick: () => { setMode(id); setValue(''); } }, label))),
-    h('label', { className: 'field' }, mode === 'in' ? 'Berapa yang datang?' : 'Jumlah sebenarnya di rak',
+      h('button', { key: id, 'aria-pressed': mode === id, onClick: () => { setMode(id); setValue(''); if (hasGudang) setLocation(id === 'count' ? 'venue' : 'gudang'); } }, label))),
+    hasGudang && h('div', { className: 'segment', role: 'group', 'aria-label': 'Lokasi stok', style: { padding: '0 0 14px' } }, [['gudang', 'Di gudang'], ['venue', 'Di venue']].map(([id, label]) =>
+      h('button', { key: id, 'aria-pressed': location === id, onClick: () => { setLocation(id); setValue(''); } }, label))),
+    h('label', { className: 'field' }, mode === 'in' ? 'Berapa yang datang?' : hasGudang ? 'Jumlah sebenarnya di ' + placeName : 'Jumlah sebenarnya di rak',
       h('input', { className: 'input input-big', inputMode: 'numeric', value, placeholder: '0', onChange: e => setValue(e.target.value.replace(/\D/g, '').slice(0, 6)) })),
     mode === 'in' && h('div', { className: 'chips wrap' }, [1, 5, 10, 20, 50].map(n => h('button', { key: n, className: 'chip', onClick: () => setValue(String((Number(value) || 0) + n)) }, '+' + n))),
-    h('div', { className: 'change' }, h('span', null, 'Stok ' + stock + ' menjadi'), h('strong', null, after)),
+    h('div', { className: 'change' }, h('span', null, 'Stok ' + (hasGudang ? placeName + ' ' : '') + stock + ' menjadi'), h('strong', null, after)),
     h('label', { className: 'field' }, 'Catatan (opsional)', h('input', { className: 'input', value: notes, onChange: e => setNotes(e.target.value) })),
     error && h('div', { className: 'issue', role: 'alert' }, error));
 }
 
-function ProductFormModal({ categories, initialData, onClose, onSubmit, onDelete }) {
+function ProductFormModal({ hasGudang, categories, initialData, onClose, onSubmit, onDelete }) {
   const [form, setForm] = useState({
     productName: initialData?.ProductName || '', categoryId: initialData?.CategoryID || categories[0]?.CategoryID || '',
-    priceUmum: initialData?.PriceUmum ?? '', priceKaryawan: initialData?.PriceKaryawan ?? '', stock: ''
+    priceUmum: initialData?.PriceUmum ?? '', priceKaryawan: initialData?.PriceKaryawan ?? '', stock: '', stockGudang: ''
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -1076,17 +1241,19 @@ function ProductFormModal({ categories, initialData, onClose, onSubmit, onDelete
   const submit = async () => {
     if (!String(form.productName).trim() || form.priceUmum === '' || Number(form.priceUmum) < 0) { setError('Isi nama barang dan harga umum dulu.'); return; }
     setError('');
-    const { stock, ...data } = form;
+    const { stock, stockGudang, ...data } = form;
     data.productName = String(form.productName).trim();
     if (data.priceKaryawan === '') data.priceKaryawan = data.priceUmum;
-    await wrap(() => onSubmit(initialData ? data : { ...data, stock: Number(stock) || 0 }))();
+    await wrap(() => onSubmit(initialData ? data : { ...data, stock: Number(stock) || 0, stockGudang: Number(stockGudang) || 0 }))();
   };
   const number = (label, field, placeholder) => h('label', { className: 'field' }, label, h('input', { className: 'input', type: 'number', min: 0, inputMode: 'numeric', value: form[field], onChange: set(field), placeholder }));
   return h(Sheet, { title: initialData ? 'Edit barang' : 'Barang baru', onClose, footer: h('button', { className: 'btn btn-primary btn-block btn-big', disabled: submitting, onClick: submit }, submitting ? 'Menyimpan...' : 'Simpan') },
     h('label', { className: 'field' }, 'Nama barang', h('input', { className: 'input', value: form.productName, onChange: set('productName') })),
     h('label', { className: 'field' }, 'Kategori', h('select', { className: 'input', value: form.categoryId, onChange: set('categoryId') }, categories.map(c => h('option', { key: c.CategoryID, value: c.CategoryID }, c.CategoryName)))),
     h('div', { className: 'two' }, number('Harga umum', 'priceUmum', '0'), number('Harga karyawan', 'priceKaryawan', 'Sama dengan umum')),
-    !initialData && number('Stok awal', 'stock', '0'),
+    !initialData && (hasGudang
+      ? h('div', { className: 'two' }, number('Stok awal gudang', 'stockGudang', '0'), number('Stok awal venue', 'stock', '0'))
+      : number('Stok awal', 'stock', '0')),
     error && h('div', { className: 'issue', role: 'alert' }, error),
     initialData && h('button', { className: 'btn btn-link-danger btn-block', disabled: submitting, onClick: wrap(onDelete) }, 'Hapus barang'));
 }
@@ -1258,7 +1425,11 @@ function BundlingTab({
 }) {
   const [showAdd, setShowAdd] = useState(false);
   const [editingBundle, setEditingBundle] = useState(null);
-  const productName = id => products.find(p => p.ProductID === id)?.ProductName || '(produk dihapus)';
+  const productName = id => {
+    const product = products.find(p => p.ProductID === id);
+    return product ? product.ProductName + (isHiddenItem(product) ? ' (diarsipkan)' : '') : '(produk dihapus)';
+  };
+  const activeBundles = bundles.filter(b => !isHiddenItem(b));
   const removeBundle = async b => {
     if (!confirm(`Hapus paket "${b.bundleName}"?`)) return;
     try {
@@ -1272,8 +1443,8 @@ function BundlingTab({
   return h('div', { style: canEdit && isMobile ? styles.mobileBottomSafe : null },
     h('p', { className: 'muted' }, 'Saat paket terjual, stok tiap isinya otomatis berkurang.'),
     h('div', { style: isMobile ? styles.bundleGridMobile : styles.bundleGridDesktop },
-      bundles.length === 0 && h('div', { style: styles.emptyState }, 'Belum ada paket.'),
-      [...bundles].sort((a, b) => isHiddenItem(a) - isHiddenItem(b) || byName(a.bundleName, b.bundleName)).map(b => h('div', { key: b.bundleId, style: { ...styles.bundleCard, ...(isMobile ? styles.bundleCardMobile : styles.bundleCardDesktop) } },
+      activeBundles.length === 0 && h('div', { style: styles.emptyState }, 'Belum ada paket.'),
+      [...activeBundles].sort((a, b) => byName(a.bundleName, b.bundleName)).map(b => h('div', { key: b.bundleId, style: { ...styles.bundleCard, ...(isMobile ? styles.bundleCardMobile : styles.bundleCardDesktop) } },
         h('div', { style: styles.bundleCardHeader },
           h('span', { style: styles.bundleCardName }, b.bundleName),
           canEdit && h('div', { style: styles.tableActions },
@@ -1291,7 +1462,7 @@ function BundlingTab({
             h('span', { style: styles.bundleComponentQty }, '×', comp.qty)
           ))
         ),
-        canHide && h('button', { className: 'btn btn-plain btn-block', style: { marginTop: 12 }, disabled: busyId === b.bundleId, 'aria-label': (isHiddenItem(b) ? 'Tampilkan ' : 'Sembunyikan ') + b.bundleName, onClick: () => toggleHidden('bundle', b.bundleId, b.bundleName, !isHiddenItem(b)) }, isHiddenItem(b) ? 'Disembunyikan · Tampilkan' : 'Sembunyikan')
+        canHide && h('button', { className: 'btn btn-plain btn-block', style: { marginTop: 12 }, disabled: busyId === b.bundleId, 'aria-label': 'Arsipkan ' + b.bundleName, onClick: () => toggleHidden('bundle', b.bundleId, b.bundleName, true) }, 'Arsipkan')
       ))
     ),
     canEdit && h('div', { style: isMobile ? styles.mobileStickyActions : styles.desktopActionBar },
@@ -1319,9 +1490,10 @@ function BundleFormModal({
   const [components, setComponents] = useState(initialData?.components || []);
   const [submitting, setSubmitting] = useState(false);
   const addComponent = () => {
-    if (products.length === 0) return;
+    const first = products.find(p => !isHiddenItem(p));
+    if (!first) return;
     setComponents([...components, {
-      productId: products[0].ProductID,
+      productId: first.ProductID,
       qty: 1
     }]);
   };
@@ -1402,10 +1574,10 @@ function BundleFormModal({
       ...styles.formInput,
       flex: 1
     }
-  }, products.map(p => /*#__PURE__*/React.createElement("option", {
+  }, products.filter(p => p.ProductID === comp.productId || !isHiddenItem(p)).map(p => /*#__PURE__*/React.createElement("option", {
     key: p.ProductID,
     value: p.ProductID
-  }, p.ProductName))), /*#__PURE__*/React.createElement("input", {
+  }, p.ProductName + (isHiddenItem(p) ? ' (diarsipkan)' : '')))), /*#__PURE__*/React.createElement("input", {
     type: "number",
     min: "1",
     value: comp.qty,
@@ -1628,7 +1800,7 @@ function TransactionEditModal({ transaction, products, bundles, onClose, onSave 
               item.components.map((comp, componentIndex) => h('div', { key: componentIndex, style: styles.bundleSwapRow },
                 h('span', { style: styles.bundleSwapLabel }, 'Komponen ' + (componentIndex + 1) + ' ×' + comp.qty),
                 h('select', { value: comp.productId, onChange: e => updateBundleComponent(i, componentIndex, e.target.value), style: styles.bundleSwapSelect },
-                  [...products].sort((a, b) => String(a.ProductName).localeCompare(String(b.ProductName), 'id-ID')).map(product => h('option', { key: product.ProductID, value: product.ProductID }, product.ProductName + ' (stok ' + product.Stock + ')'))
+                  products.filter(p => p.ProductID === comp.productId || !isHiddenItem(p)).sort((a, b) => byName(a.ProductName, b.ProductName)).map(product => h('option', { key: product.ProductID, value: product.ProductID }, product.ProductName + ' (stok ' + product.Stock + ')'))
                 )
               ))
             )
