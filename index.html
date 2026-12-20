@@ -583,6 +583,7 @@ function App() {
   const [loginNote, setLoginNote] = useState('');
   const [activeTab, setActiveTab] = useState(() => storage.get('auth')?.role === 'guest' ? 'penjualan' : 'kasir');
   const [products, setProducts] = useState([]);
+  const [photoProductIds, setPhotoProductIds] = useState([]);
   const [categories, setCategories] = useState([]);
   const [bundles, setBundles] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -619,6 +620,7 @@ function App() {
       const data = await api.callGet('getAllData');
       if (seq !== loadSeq.current) return; // sudah ada permintaan yang lebih baru
       setProducts(data.products || []);
+      setPhotoProductIds(data.photoProductIds || []);
       setCategories(data.categories || []);
       setBundles(data.bundles || []);
       setOldBackend(!(data.apiVersion >= 2));
@@ -677,7 +679,7 @@ function App() {
       !loaded ? loading && h('div', { style: styles.loadingState }, h(Loader2, { size: 28, className: 'spin' }), h('p', null, 'Memuat data...'))
         : h(React.Fragment, null,
           activeTab === 'kasir' && h(KasirTab, { ...common, hasGudang, products, bundles, categories, cart, setCart, customerType, setCustomerType, oldBackend, reload: loadAllData }),
-          activeTab === 'stok' && h(StokTab, { ...common, hasGudang, products, categories, bundles, onChange: loadAllData, role: auth.role }),
+          activeTab === 'stok' && h(StokTab, { ...common, hasGudang, products, photoProductIds, categories, bundles, onChange: loadAllData, role: auth.role }),
           activeTab === 'penjualan' && h(SalesReportTab, { ...common, products, bundles, role: auth.role, canEdit: isAdmin, onStockChange: loadAllData }),
           activeTab === 'keuangan' && h(FinancialReportTab, { api, canEdit: isAdmin, isMobile, products, onStockChange: loadAllData }),
           activeTab === 'staff' && h(StaffTab, { api, showToast, me: auth.username }))),
@@ -949,6 +951,10 @@ function quickCandidates(query, products) {
   }).filter(x => x.score > 0).sort((a, b) => b.score - a.score || byName(a.p.ProductName, b.p.ProductName)).slice(0, 30).map(x => x.p);
 }
 
+function quickDesignKey(name) {
+  return quickTokens(name).filter(t => !/^(xs|s|m|l|xl|xxl|xxxl)$/.test(t)).join(' ');
+}
+
 function parseQuickLines(text) {
   return String(text).split(/\n|,|;|\s+&\s+|\s+dan\s+/i).map(part => {
     const raw = part.trim();
@@ -985,6 +991,7 @@ function QuickInputSheet({ mode, products, api, onAdd, onClose }) {
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState('');
+  const [photoIds, setPhotoIds] = useState([]);
   const recognition = useRef(null);
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   useEffect(() => () => recognition.current?.abort(), []);
@@ -1012,8 +1019,11 @@ function QuickInputSheet({ mode, products, api, onAdd, onClose }) {
     try {
       const imageBase64 = await photoToJpeg(file);
       const result = await api.callPost('recognizeProductPhoto', { mimeType: 'image/jpeg', imageBase64 });
-      setLines([{ key: newId(), query: result.query || '', qty: 1, id: '' }]);
-      if (!result.query) setError('Desain belum dikenali. Cari nama barang di pilihan berikut.');
+      const keys = (result.matches || []).map(match => quickDesignKey(products.find(p => p.ProductID === match.productId)?.ProductName));
+      const choices = products.filter(p => keys.includes(quickDesignKey(p.ProductName)) && !isHiddenItem(p)).map(p => p.ProductID);
+      setPhotoIds(choices);
+      setLines([{ key: newId(), query: '', qty: 1, id: '' }]);
+      if (!choices.length) setError('Tidak ada barang yang cocok. Cari nama barang secara manual.');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); e.target.value = ''; }
   };
@@ -1031,11 +1041,11 @@ function QuickInputSheet({ mode, products, api, onAdd, onClose }) {
         h('textarea', { className: 'input', rows: 3, value: transcript, onChange: e => setTranscript(e.target.value) })),
       h('button', { className: 'btn btn-plain btn-block', onClick: analyze }, 'Cari barang'))
       : h(React.Fragment, null,
-        h('p', { className: 'muted' }, 'Foto satu desain barang. Sistem akan mencari kandidat; pilih sendiri bentuk dan ukurannya.'),
+        h('p', { className: 'muted' }, 'Foto satu desain barang. Admin perlu mengunggah foto contoh di Stok terlebih dahulu. Pilih bentuk dan ukurannya setelah hasil muncul.'),
         h('input', { className: 'input', type: 'file', accept: 'image/*', capture: 'environment', disabled: busy, 'aria-label': 'Ambil atau pilih foto barang', onChange: takePhoto }),
         busy && h('p', { className: 'muted' }, 'Mengenali foto...')),
     lines.map(line => {
-      const candidates = quickCandidates(line.query, products);
+      const candidates = mode === 'photo' && !line.query ? photoIds.map(id => products.find(p => p.ProductID === id)).filter(Boolean) : quickCandidates(line.query, products);
       return h('div', { key: line.key, style: { padding: '12px 0', borderTop: '1px solid var(--line)' } },
         h('label', { className: 'field' }, 'Desain / kata pencarian', h('input', { className: 'input', value: line.query, onChange: e => change(line.key, { query: e.target.value, id: '' }) })),
         h('label', { className: 'field' }, 'Pilih varian barang', h('select', { className: 'input', value: line.id, onChange: e => change(line.key, { id: e.target.value }) },
@@ -1144,7 +1154,7 @@ function ReceiptSheet({ receipt, onVoid, onClose }) {
 // ===================================================================
 // STOK
 // ===================================================================
-function StokTab({ hasGudang, products, categories, bundles, api, onChange, showToast, role, isMobile }) {
+function StokTab({ hasGudang, products, photoProductIds, categories, bundles, api, onChange, showToast, role, isMobile }) {
   const isAdmin = role === 'admin';
   const canStock = role !== 'guest';
   const [view, setView] = useState('produk');
@@ -1153,6 +1163,7 @@ function StokTab({ hasGudang, products, categories, bundles, api, onChange, show
   const [moving, setMoving] = useState(false);
   const [counting, setCounting] = useState(false);
   const [editing, setEditing] = useState(null); // 'new' | product
+  const [photoProduct, setPhotoProduct] = useState(null);
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [busyId, setBusyId] = useState('');
   const categoryName = id => categories.find(c => c.CategoryID === id)?.CategoryName || '-';
@@ -1160,6 +1171,7 @@ function StokTab({ hasGudang, products, categories, bundles, api, onChange, show
   const isLow = p => Number(p.Stock) <= 5;
   const groups = { active, low: active.filter(isLow) };
   const archivedCount = products.filter(isHiddenItem).length + bundles.filter(isHiddenItem).length;
+  const photoKeys = new Set(products.filter(p => photoProductIds.includes(p.ProductID)).map(p => quickDesignKey(p.ProductName)));
   const list = groups[filter].filter(p => String(p.ProductName || '').toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => byName(a.ProductName, b.ProductName));
 
   const run = async (action, data, message) => {
@@ -1199,17 +1211,40 @@ function StokTab({ hasGudang, products, categories, bundles, api, onChange, show
       list.length === 0 && h('div', { style: styles.emptyState }, filter === 'low' ? 'Semua stok aman.' : 'Barang tidak ditemukan.'),
       list.map(p => h('div', { key: p.ProductID, className: 'stock-row' },
         h('div', { className: 'stock-info' }, h('strong', null, p.ProductName),
-          h('span', null, categoryName(p.CategoryID) + ' · Umum ' + formatRupiah(p.PriceUmum) + ' · Karyawan ' + formatRupiah(p.PriceKaryawan))),
+          h('span', null, categoryName(p.CategoryID) + ' · Umum ' + formatRupiah(p.PriceUmum) + ' · Karyawan ' + formatRupiah(p.PriceKaryawan) + (photoKeys.has(quickDesignKey(p.ProductName)) ? ' · Foto siap' : ''))),
         h('div', { className: 'stock-nums' },
           h('div', { className: 'stock-qty' + (isLow(p) ? ' low' : '') }, h('strong', null, Number(p.Stock) || 0), h('span', null, hasGudang ? 'venue' : 'stok')),
           hasGudang && h('div', { className: 'stock-qty gudang' }, h('strong', null, Number(p.StockGudang) || 0), h('span', null, 'gudang'))),
         canStock && h('div', { className: 'stock-actions' },
           h('button', { className: 'btn btn-plain', disabled: busyId === p.ProductID, 'aria-label': 'Arsipkan ' + p.ProductName, onClick: () => toggleHidden('product', p.ProductID, p.ProductName, true) }, 'Arsipkan'),
+          isAdmin && h('button', { className: 'btn btn-plain', onClick: () => setPhotoProduct(p), 'aria-label': 'Unggah foto contoh ' + p.ProductName, title: 'Unggah atau ganti foto contoh' }, '📷 Foto'),
           isAdmin && h('button', { className: 'btn btn-plain btn-icon', onClick: () => setEditing(p), 'aria-label': 'Edit ' + p.ProductName, title: 'Edit' }, h(Edit2, { size: 16 })))))),
     productForm(),
+    photoProduct && h(PhotoReferenceSheet, { product: photoProduct, api, onClose: () => setPhotoProduct(null), onDone: () => { setPhotoProduct(null); showToast('Foto contoh tersimpan'); onChange(); } }),
     counting && h(CountSheet, { products: active, api, onClose: () => setCounting(false), onDone: message => { setCounting(false); showToast(message); onChange(); }, onUncertain: onChange }),
     moving && h(MoveSheet, { products: active, api, onClose: () => setMoving(false), onDone: message => { setMoving(false); showToast(message); onChange(); }, onUncertain: onChange }),
     showAddCategory && h(CategoryFormModal, { onClose: () => setShowAddCategory(false), onSubmit: async name => { if (await run('addCategory', { categoryName: name }, 'Kategori ditambahkan')) setShowAddCategory(false); } }));
+}
+
+function PhotoReferenceSheet({ product, api, onClose, onDone }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const upload = async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSaving(true); setError('');
+    try {
+      const imageBase64 = await photoToJpeg(file);
+      await api.callPost('saveProductPhoto', { productId: product.ProductID, mimeType: 'image/jpeg', imageBase64 });
+      onDone();
+    } catch (err) { setError(err.message); setSaving(false); e.target.value = ''; }
+  };
+  return h(Sheet, { title: 'Foto contoh', onClose: saving ? null : onClose },
+    h('p', { className: 'lead' }, product.ProductName),
+    h('p', { className: 'muted' }, 'Pilih satu foto desain yang jelas. Setelah dipilih, foto langsung diproses dan disimpan sebagai sidik visual. Untuk stiker dan pin dengan desain sama, cukup satu foto contoh.'),
+    h('input', { className: 'input', type: 'file', accept: 'image/*', disabled: saving, 'aria-label': 'Pilih foto contoh produk', onChange: upload }),
+    saving && h('p', { className: 'muted' }, 'Menyimpan foto contoh...'),
+    error && h('div', { className: 'issue', role: 'alert' }, error));
 }
 
 // Barang dan paket yang diarsipkan. Cukup dikeluarkan dari arsip untuk dijual lagi.
