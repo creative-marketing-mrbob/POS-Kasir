@@ -371,7 +371,7 @@ const cashFlowDelta = flow => (Number(flow.inAmount) || 0) - (Number(flow.outAmo
 const cashFlowSortTime = flow => {
   const date = flow.dateTime ? new Date(flow.dateTime) : null;
   let time = date && !Number.isNaN(date.getTime()) ? date.getTime() : 0;
-  const idTime = String(flow.purchaseId || flow.id || '').match(/BUY-(\d+)/);
+  const idTime = String(flow.purchaseId || flow.id || '').match(/(?:BUY|TRF)-(\d+)/);
   if (idTime) time = Math.max(time, Number(idTime[1]) || 0);
   return time;
 };
@@ -1815,7 +1815,7 @@ function exportSalesReportPdf({ summary, txs, productSales, bundleSales, periodT
     filename,
     cards: [
       { label: 'Total Cash', value: formatRupiah(summary.totalCash) },
-      { label: 'QRIS Mr.BOB', value: formatRupiah(summary.totalQrisMrBob ?? summary.totalQris ?? 0) },
+      ...((summary.totalQrisMrBob ?? 0) > 0 ? [{ label: 'QRIS Mr.BOB (lama)', value: formatRupiah(summary.totalQrisMrBob) }] : []),
       { label: 'QRIS Merchandise', value: formatRupiah(summary.totalQrisMerchandise ?? 0) },
       { label: 'Grand Total', value: formatRupiah(summary.grandTotal) },
       { label: 'Jumlah Transaksi', value: summary.transactionCount }
@@ -1881,11 +1881,12 @@ function exportFinancialReportPdf({ summary, filteredCashFlows, walletGroups, wa
       {
         title: 'Ringkasan Per Dompet',
         html: printableTable(
-          ['Dompet', 'Pemasukan', 'Pengeluaran', 'Saldo Akhir'],
+          ['Dompet', 'Pemasukan', 'Pengeluaran', 'Pindah Dana', 'Saldo Akhir'],
           walletGroups.map(wallet => `<tr>
             <td>${escapeHtml(wallet.label)}</td>
             <td class="num">${escapeHtml(formatRupiah(summary.income?.[wallet.id] || 0))}</td>
             <td class="num">${escapeHtml(formatRupiah(summary.expenses?.[wallet.id] || 0))}</td>
+            <td class="num">${escapeHtml(formatRupiah(summary.transfers?.[wallet.id] || 0))}</td>
             <td class="num">${escapeHtml(formatRupiah(summary.balances?.[wallet.id] || 0))}</td>
           </tr>`),
           'Belum ada data dompet.'
@@ -1903,7 +1904,7 @@ function exportFinancialReportPdf({ summary, filteredCashFlows, walletGroups, wa
             <td>${escapeHtml(paymentMethodLabel(flow.wallet))}</td>
             <td>${escapeHtml(flow.notes || '-')}</td>
             <td class="num">${escapeHtml(formatRupiah(flow.balanceBefore))}</td>
-            <td class="num">${escapeHtml(formatRupiah(flow.type === 'income' ? flow.inAmount : flow.outAmount))}</td>
+            <td class="num">${escapeHtml(formatRupiah(flow.inAmount > 0 ? flow.inAmount : flow.outAmount))}</td>
             <td class="num">${escapeHtml(formatRupiah(flow.balanceAfter))}</td>
           </tr>`),
           'Belum ada transaksi untuk filter ini.'
@@ -1964,9 +1965,8 @@ function TransactionEditModal({ transaction, products, bundles, onClose, onSave 
           h(FormField, { label: 'Pembayaran' },
             h('select', { value: form.paymentMethod, onChange: e => setForm({ ...form, paymentMethod: e.target.value }), style: styles.formInput },
               h('option', { value: 'cash' }, 'Cash'),
-              h('option', { value: 'qris' }, 'QRIS Mr.BOB (data lama)'),
-              h('option', { value: 'qris_mrbob' }, 'QRIS Mr.BOB'),
-              h('option', { value: 'qris_merchandise' }, 'QRIS Merchandise'))
+              h('option', { value: 'qris_merchandise' }, 'QRIS Merchandise'),
+              (form.paymentMethod === 'qris' || form.paymentMethod === 'qris_mrbob') && h('option', { value: form.paymentMethod }, 'QRIS Mr.BOB (data lama)'))
           )
         ),
         h('div', { style: styles.formField },
@@ -2098,7 +2098,7 @@ function SalesReportTab({ api, products, bundles, canEdit, isMobile, role, showT
     error && h('div', { style: styles.errorBanner }, h(AlertCircle, { size: 16 }), h('span', null, error)),
     h('div', { style: styles.statGrid },
       h('div', { style: styles.statCard }, h('span', { style: styles.statLabel }, 'Total Cash'), h('span', { style: styles.statValue }, formatRupiah(summary.totalCash))),
-      h('div', { style: styles.statCard }, h('span', { style: styles.statLabel }, 'QRIS Mr.BOB'), h('span', { style: styles.statValue }, formatRupiah(summary.totalQrisMrBob ?? summary.totalQris ?? 0))),
+      (summary.totalQrisMrBob ?? 0) > 0 && h('div', { style: styles.statCard }, h('span', { style: styles.statLabel }, 'QRIS Mr.BOB (lama)'), h('span', { style: styles.statValue }, formatRupiah(summary.totalQrisMrBob))),
       h('div', { style: styles.statCard }, h('span', { style: styles.statLabel }, 'QRIS Merchandise'), h('span', { style: styles.statValue }, formatRupiah(summary.totalQrisMerchandise ?? 0))),
       h('div', { style: { ...styles.statCard, ...styles.statCardHighlight } }, h('span', { style: styles.statLabelHighlight }, 'Grand Total'), h('span', { style: { ...styles.statValue, color: '#fff' } }, formatRupiah(summary.grandTotal))),
       h('div', { style: styles.statCard }, h('span', { style: styles.statLabel }, 'Jumlah Transaksi'), h('span', { style: styles.statValue }, summary.transactionCount))
@@ -2278,8 +2278,8 @@ function PurchaseEditModal({ purchase, products, onClose, onSave }) {
         h(FormField, { label: form.type === 'income' ? 'Masuk ke Dompet' : 'Ambil dari Dompet' },
           h('select', { value: form.wallet, onChange: e => setForm({ ...form, wallet: e.target.value }), style: { ...styles.formInput, height: 38, lineHeight: '20px' } },
             h('option', { value: 'cash' }, 'Cash'),
-            h('option', { value: 'qris_mrbob' }, 'QRIS Mr.BOB'),
-            h('option', { value: 'qris_merchandise' }, 'QRIS Merchandise'))
+            h('option', { value: 'qris_merchandise' }, 'QRIS Merchandise'),
+            form.wallet === 'qris_mrbob' && h('option', { value: 'qris_mrbob' }, 'QRIS Mr.BOB (data lama)'))
         ),
         h(FormField, { label: 'Catatan' },
           h('input', { value: form.notes, onChange: e => setForm({ ...form, notes: e.target.value }), style: styles.formInput, placeholder: 'Opsional' })
@@ -2302,7 +2302,7 @@ function FinancialReportTab({ api, canEdit, isMobile, products, onStockChange })
   const [saving, setSaving] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState(null);
   const [walletFilter, setWalletFilter] = useState('all');
-  const [form, setForm] = useState({ date: localDateInputValue(), description: '', amount: '', wallet: 'cash', notes: '', type: 'expense', restockItems: [] });
+  const [form, setForm] = useState({ date: localDateInputValue(), description: '', amount: '', wallet: 'cash', toWallet: 'cash', notes: '', type: 'expense', restockItems: [] });
   const loadFinance = useCallback(async () => {
     setLoading(true); setError('');
     try { setSummary(await api.callGet('getFinancialSummary')); }
@@ -2310,8 +2310,25 @@ function FinancialReportTab({ api, canEdit, isMobile, products, onStockChange })
     finally { setLoading(false); }
   }, [api]);
   useEffect(() => { loadFinance(); }, [loadFinance]);
-  const resetPurchaseForm = () => setForm({ date: localDateInputValue(), description: '', amount: '', wallet: 'cash', notes: '', type: 'expense', restockItems: [] });
+  const resetPurchaseForm = () => setForm({ date: localDateInputValue(), description: '', amount: '', wallet: 'cash', toWallet: 'cash', notes: '', type: 'expense', restockItems: [] });
+  const changeFormType = type => setForm({
+    ...form, type,
+    restockItems: type === 'expense' ? form.restockItems : [],
+    ...(type === 'transfer' ? { wallet: 'qris_merchandise', toWallet: 'cash' } : form.wallet === 'qris_mrbob' ? { wallet: 'cash' } : {})
+  });
+  const submitTransfer = async () => {
+    if (!(Number(form.amount) > 0)) { setError('Nominal wajib diisi.'); return; }
+    if (form.wallet === form.toWallet) { setError('Dompet asal dan tujuan harus berbeda.'); return; }
+    setSaving(true); setError('');
+    try {
+      await api.callPost('transferFunds', { fromWallet: form.wallet, toWallet: form.toWallet, amount: Number(form.amount), date: form.date, notes: form.notes });
+      resetPurchaseForm();
+      await loadFinance();
+    } catch (err) { setError('Gagal memindahkan dana: ' + err.message); }
+    finally { setSaving(false); }
+  };
   const submitPurchase = async () => {
+    if (form.type === 'transfer') return submitTransfer();
     if (!form.description.trim() || Number(form.amount) <= 0) { setError('Keterangan dan nominal wajib diisi.'); return; }
     if (form.type === 'expense' && !validRestockItems(form.restockItems)) { setError('Pilih barang dan jumlah restock yang valid.'); return; }
     setSaving(true); setError('');
@@ -2328,8 +2345,9 @@ function FinancialReportTab({ api, canEdit, isMobile, products, onStockChange })
     await loadFinance();
   };
   const removePurchase = async purchase => {
-    const kind = purchase.type === 'income' ? 'pemasukan' : 'pengeluaran';
-    const balanceEffect = purchase.type === 'income' ? 'Saldo akan dikurangi.' : 'Saldo akan dikembalikan.';
+    const isTransfer = String(purchase.type).indexOf('transfer') === 0;
+    const kind = isTransfer ? 'pindah dana' : purchase.type === 'income' ? 'pemasukan' : 'pengeluaran';
+    const balanceEffect = isTransfer ? 'Uang dikembalikan ke dompet asal (dua baris pindah dana ikut terhapus).' : purchase.type === 'income' ? 'Saldo akan dikurangi.' : 'Saldo akan dikembalikan.';
     if (!confirm('Hapus ' + kind + ' "' + purchase.description + '"? ' + balanceEffect)) return;
     try { await api.callPost('deletePurchase', { purchaseId: purchase.purchaseId }); await loadFinance(); }
     catch (err) { setError('Gagal menghapus transaksi keuangan: ' + err.message); }
@@ -2346,10 +2364,12 @@ function FinancialReportTab({ api, canEdit, isMobile, products, onStockChange })
   };
   if (loading && !summary) return h('div', { style: styles.loadingState }, h(Loader2, { size: 28, className: 'spin' }), h('p', null, 'Memuat laporan keuangan...'));
   if (!summary) return h('div', { style: styles.errorBanner }, h(AlertCircle, { size: 16 }), h('span', null, error));
+  // QRIS Mr.BOB sudah tidak dipakai. Kartunya hanya muncul selama masih ada sisa saldo lama, supaya bisa dipindah.
+  const showOldMrBob = Number(summary.balances?.qris_mrbob || 0) !== 0;
   const walletGroups = [
     { id: 'cash', label: 'CASH' },
-    { id: 'qris_mrbob', label: 'QRIS Mr.BOB' },
-    { id: 'qris_merchandise', label: 'QRIS Merch' }
+    { id: 'qris_merchandise', label: 'QRIS Merch' },
+    ...(showOldMrBob ? [{ id: 'qris_mrbob', label: 'QRIS Mr.BOB (lama)' }] : [])
   ];
   const cashFlowsWithBalance = cashFlowsWithBalances(summary.cashFlows || [], summary.balances || {});
   const filteredCashFlows = cashFlowsWithBalance.filter(flow => walletFilter === 'all' || flow.wallet === walletFilter);
@@ -2382,10 +2402,15 @@ function FinancialReportTab({ api, canEdit, isMobile, products, onStockChange })
           h('span', { style: styles.financeWalletLabel }, 'Pengeluaran'),
           h('span', { style: styles.financeExpenseValue }, formatRupiah(summary.expenses?.[wallet.id] || 0))
         ),
+        (summary.transfers?.[wallet.id] || 0) !== 0 && h('div', { style: styles.financeWalletRow },
+          h('span', { style: styles.financeWalletLabel }, 'Pindah dana'),
+          h('span', { style: summary.transfers[wallet.id] > 0 ? styles.financeIncomeValue : styles.financeExpenseValue }, (summary.transfers[wallet.id] > 0 ? '+' : '-') + formatRupiah(Math.abs(summary.transfers[wallet.id])))
+        ),
         h('div', { style: styles.financeWalletTotalRow },
           h('span', null, 'Saldo Akhir'),
           h('span', null, formatRupiah(summary.balances?.[wallet.id] || 0))
-        )
+        ),
+        wallet.id === 'qris_mrbob' && h('div', { style: styles.cashFlowNote }, 'Sudah tidak dipakai. Pindahkan sisa saldo lewat Jenis: Pindah Dana.')
       ))
     ),
     h('div', { style: styles.financeGrandTotal },
@@ -2393,16 +2418,19 @@ function FinancialReportTab({ api, canEdit, isMobile, products, onStockChange })
       h('strong', null, formatRupiah(summary.totalBalance))
     ),
     canEdit && h('div', { style: { ...styles.filterBar, marginBottom: 20, alignItems: 'flex-end' } },
-      h('div', { style: { minWidth: 150 } }, h('label', { style: styles.formLabel }, 'Jenis'), h('select', { value: form.type, onChange: e => setForm({ ...form, type: e.target.value, restockItems: e.target.value === 'income' ? [] : form.restockItems }), style: { ...styles.formInput, height: 38, lineHeight: '20px' } },
-        h('option', { value: 'expense' }, 'Pengeluaran'), h('option', { value: 'income' }, 'Pemasukan'))),
+      h('div', { style: { minWidth: 150 } }, h('label', { style: styles.formLabel }, 'Jenis'), h('select', { value: form.type, onChange: e => changeFormType(e.target.value), style: { ...styles.formInput, height: 38, lineHeight: '20px' } },
+        h('option', { value: 'expense' }, 'Pengeluaran'), h('option', { value: 'income' }, 'Pemasukan'), h('option', { value: 'transfer' }, 'Pindah Dana'))),
       h('div', { style: { minWidth: 145 } }, h('label', { style: styles.formLabel }, 'Tanggal'), h('input', { type: 'date', value: form.date, onChange: e => setForm({ ...form, date: e.target.value }), style: styles.formInput })),
-      h('div', { style: { flex: 1, minWidth: 190 } }, h('label', { style: styles.formLabel }, form.type === 'income' ? 'Keterangan Pemasukan' : 'Keterangan Pengeluaran'), h('input', { value: form.description, onChange: e => setForm({ ...form, description: e.target.value }), style: styles.formInput, placeholder: form.type === 'income' ? 'Contoh: Tambahan modal' : 'Contoh: Beli kemasan' })),
+      form.type !== 'transfer' && h('div', { style: { flex: 1, minWidth: 190 } }, h('label', { style: styles.formLabel }, form.type === 'income' ? 'Keterangan Pemasukan' : 'Keterangan Pengeluaran'), h('input', { value: form.description, onChange: e => setForm({ ...form, description: e.target.value }), style: styles.formInput, placeholder: form.type === 'income' ? 'Contoh: Tambahan modal' : 'Contoh: Beli kemasan' })),
       h('div', { style: { minWidth: 140 } }, h('label', { style: styles.formLabel }, 'Nominal'), h('input', { type: 'number', min: 1, value: form.amount, onChange: e => setForm({ ...form, amount: e.target.value }), style: styles.formInput, placeholder: '0' })),
-      h('div', { style: { minWidth: 180 } }, h('label', { style: styles.formLabel }, form.type === 'income' ? 'Masuk ke Dompet' : 'Ambil dari Dompet'), h('select', { value: form.wallet, onChange: e => setForm({ ...form, wallet: e.target.value }), style: { ...styles.formInput, height: 38, lineHeight: '20px' } },
-        h('option', { value: 'cash' }, 'Cash'), h('option', { value: 'qris_mrbob' }, 'QRIS Mr.BOB'), h('option', { value: 'qris_merchandise' }, 'QRIS Merchandise'))),
+      h('div', { style: { minWidth: 180 } }, h('label', { style: styles.formLabel }, form.type === 'income' ? 'Masuk ke Dompet' : form.type === 'transfer' ? 'Dari Dompet' : 'Ambil dari Dompet'), h('select', { value: form.wallet, onChange: e => setForm({ ...form, wallet: e.target.value }), style: { ...styles.formInput, height: 38, lineHeight: '20px' } },
+        h('option', { value: 'cash' }, 'Cash'), h('option', { value: 'qris_merchandise' }, 'QRIS Merchandise'),
+        form.type === 'transfer' && showOldMrBob && h('option', { value: 'qris_mrbob' }, 'QRIS Mr.BOB (lama)'))),
+      form.type === 'transfer' && h('div', { style: { minWidth: 180 } }, h('label', { style: styles.formLabel }, 'Ke Dompet'), h('select', { value: form.toWallet, onChange: e => setForm({ ...form, toWallet: e.target.value }), style: { ...styles.formInput, height: 38, lineHeight: '20px' } },
+        h('option', { value: 'cash' }, 'Cash'), h('option', { value: 'qris_merchandise' }, 'QRIS Merchandise'))),
       h('div', { style: { flex: 1, minWidth: 170 } }, h('label', { style: styles.formLabel }, 'Catatan'), h('input', { value: form.notes, onChange: e => setForm({ ...form, notes: e.target.value }), style: styles.formInput, placeholder: 'Opsional' })),
       form.type === 'expense' && h(RestockFields, { items: form.restockItems, onChange: restockItems => setForm({ ...form, restockItems }), products }),
-      h('button', { onClick: submitPurchase, disabled: saving, style: { ...styles.primaryBtn, alignSelf: 'flex-end' } }, saving ? 'Menyimpan...' : 'Catat Transaksi')
+      h('button', { onClick: submitPurchase, disabled: saving, style: { ...styles.primaryBtn, alignSelf: 'flex-end' } }, saving ? 'Menyimpan...' : form.type === 'transfer' ? 'Pindahkan Dana' : 'Catat Transaksi')
     ),
     h('h3', { style: styles.reportColumnTitle }, 'Transaksi Uang Masuk & Keluar'),
     h('div', { style: styles.cashFlowFilterBar },
@@ -2433,7 +2461,7 @@ function FinancialReportTab({ api, canEdit, isMobile, products, onStockChange })
         filteredCashFlows.length === 0 && h('tr', null, h('td', { colSpan: isMobile ? 3 : 9, style: styles.emptyTableCell }, 'Belum ada transaksi untuk filter ini.')),
         filteredCashFlows.map(flow => h('tr', { key: flow.id, style: styles.tr },
           !isMobile && h('td', { style: styles.td }, reportDateTimeLabel(flow.dateTime)),
-          !isMobile && h('td', { style: { ...styles.td, color: flow.type === 'income' ? '#15803d' : COLORS.danger, fontWeight: 700 } }, flow.typeLabel || (flow.type === 'income' ? 'Pemasukan' : 'Pengeluaran')),
+          !isMobile && h('td', { style: { ...styles.td, color: flow.inAmount > 0 ? '#15803d' : COLORS.danger, fontWeight: 700 } }, flow.typeLabel || (flow.type === 'income' ? 'Pemasukan' : 'Pengeluaran')),
           h('td', { style: styles.td },
             h('div', { style: styles.mobilePrimaryText }, flow.description || '-'),
             flow.purchaseId && flow.type === 'expense' && h('div', { style: styles.cashFlowNote },
@@ -2450,11 +2478,11 @@ function FinancialReportTab({ api, canEdit, isMobile, products, onStockChange })
           !isMobile && h('td', { style: styles.td }, paymentMethodLabel(flow.wallet)),
           !isMobile && h('td', { style: styles.td }, flow.notes || '-'),
           !isMobile && h('td', { style: styles.td }, formatRupiah(flow.balanceBefore)),
-          h('td', { style: { ...styles.td, color: flow.type === 'income' ? '#15803d' : COLORS.danger, fontWeight: 800 } }, formatRupiah(flow.type === 'income' ? flow.inAmount : flow.outAmount)),
+          h('td', { style: { ...styles.td, color: flow.inAmount > 0 ? '#15803d' : COLORS.danger, fontWeight: 800 } }, formatRupiah(flow.inAmount > 0 ? flow.inAmount : flow.outAmount)),
           !isMobile && h('td', { style: styles.td }, formatRupiah(flow.balanceAfter)),
           h('td', { style: styles.td }, canEdit && flow.purchaseId ? h('div', { style: styles.tableActions },
             flow.type === 'expense' && flow.restockItems?.length > 0 && !flow.arrivedAt && h('button', { onClick: () => arrive(purchaseFromFlow(flow)), disabled: saving, style: styles.secondaryBtn }, 'Barang sudah sampai'),
-            !flow.arrivedAt && h('button', { onClick: () => setEditingPurchase(purchaseFromFlow(flow)), style: styles.iconBtn, title: 'Edit transaksi' }, h(Edit2, { size: 14 })),
+            !flow.arrivedAt && String(flow.type).indexOf('transfer') !== 0 && h('button', { onClick: () => setEditingPurchase(purchaseFromFlow(flow)), style: styles.iconBtn, title: 'Edit transaksi' }, h(Edit2, { size: 14 })),
             !flow.arrivedAt && h('button', { onClick: () => removePurchase(purchaseFromFlow(flow)), style: styles.iconBtnDanger, title: 'Hapus transaksi' }, h(Trash2, { size: 14 }))
           ) : '-')
         ))
