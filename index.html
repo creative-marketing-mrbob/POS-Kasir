@@ -77,7 +77,27 @@
   .catalog > div:only-child:not(.card) { grid-column: 1 / -1; }
   .card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .card.picked { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); } .card.empty { opacity: .55; }
-  .card-main { flex: 1; min-height: 108px; padding: 12px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; } .card-main:disabled { cursor: not-allowed; }
+  .card-main { flex: 1; min-height: 108px; padding: 8px 8px 10px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; } .card-main:disabled { cursor: not-allowed; }
+  .thumb { position: relative; display: grid; place-items: center; overflow: hidden; background: #f1f5f9; border-radius: 9px; flex-shrink: 0; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb-initials { color: #94a3b8; font-weight: 700; font-size: 28px; letter-spacing: .5px; }
+  .card-photo { width: 100%; aspect-ratio: 1 / 1; margin-bottom: 6px; }
+  .card-photo .tag { position: absolute; top: 6px; left: 6px; }
+  .card-qty { position: absolute; top: 6px; right: 6px; min-width: 30px; padding: 3px 8px; border-radius: 14px; background: var(--blue); color: #fff; font-size: 12.5px; font-weight: 700; text-align: center; }
+  .card-main .card-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.7em; flex: 0 0 auto; padding: 0 2px; }
+  .card-main .card-price, .card-main .card-stock { padding: 0 2px; }
+  .photo-pick { margin-bottom: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #f8fafc; }
+  .photo-pick-current { display: flex; align-items: center; gap: 12px; }
+  .pick-thumb { width: 60px; height: 60px; } .pick-thumb .thumb-initials { font-size: 18px; }
+  .photo-pick-info { flex: 1; min-width: 0; } .photo-pick-info span, .photo-pick-info strong { display: block; line-height: 1.35; }
+  .photo-pick-info span { color: var(--muted); font-size: 12px; } .photo-pick-info strong { font-size: 14.5px; }
+  .photo-pick-options { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; }
+  .pick-card { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); text-align: left; cursor: pointer; }
+  .pick-card[aria-pressed="true"] { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); } .pick-card:disabled { opacity: .5; cursor: not-allowed; }
+  .pick-card-photo { width: 100%; aspect-ratio: 1 / 1; } .pick-card-photo .thumb-initials { font-size: 20px; }
+  .pick-card-name { font-size: 12.5px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .stock-thumb { width: 44px; height: 44px; } .stock-thumb .thumb-initials { font-size: 15px; }
   .card-main:focus-visible { outline-offset: -3px; }
   .card-name { flex: 1; font-size: 14px; font-weight: 600; line-height: 1.35; } .card-price { font-size: 15px; font-weight: 700; color: var(--blue); }
   .card-stock { font-size: 12.5px; color: var(--muted); } .card-stock.low { color: var(--red); font-weight: 600; }
@@ -584,6 +604,8 @@ function App() {
   const [activeTab, setActiveTab] = useState(() => storage.get('auth')?.role === 'guest' ? 'penjualan' : 'kasir');
   const [products, setProducts] = useState([]);
   const [photoProductIds, setPhotoProductIds] = useState([]);
+  const [photoVersion, setPhotoVersion] = useState('');
+  const [productPhotos, setProductPhotos] = useState({});
   const [categories, setCategories] = useState([]);
   const [bundles, setBundles] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -621,6 +643,7 @@ function App() {
       if (seq !== loadSeq.current) return; // sudah ada permintaan yang lebih baru
       setProducts(data.products || []);
       setPhotoProductIds(data.photoProductIds || []);
+      setPhotoVersion(data.photoVersion || '');
       setCategories(data.categories || []);
       setBundles(data.bundles || []);
       setOldBackend(!(data.apiVersion >= 2));
@@ -632,6 +655,23 @@ function App() {
     } finally { if (!quiet) setLoading(false); }
   }, [api]);
   useEffect(() => { if (auth) loadAllData(); }, [auth, loadAllData]);
+  // Foto produk cukup dimuat ulang kalau ada foto contoh baru.
+  useEffect(() => {
+    if (!auth || !photoVersion) return;
+    let stale = false;
+    api.callGet('getProductPhotos').then(data => { if (!stale) setProductPhotos(data.photos || {}); }).catch(() => {});
+    return () => { stale = true; };
+  }, [auth, photoVersion, api]);
+  // Stiker dan pin dengan desain sama memakai foto yang sama.
+  const photoOf = useMemo(() => {
+    const byDesign = {};
+    products.forEach(p => { if (productPhotos[p.ProductID]) byDesign[quickDesignKey(p.ProductName)] = productPhotos[p.ProductID]; });
+    return product => {
+      if (!product) return '';
+      const data = productPhotos[product.ProductID] || byDesign[quickDesignKey(product.ProductName)];
+      return data ? 'data:image/jpeg;base64,' + data : '';
+    };
+  }, [products, productPhotos]);
   // HP lain ikut berubah: muat ulang tiap 20 detik dan begitu aplikasi dibuka lagi.
   useEffect(() => {
     if (!auth) return;
@@ -678,8 +718,8 @@ function App() {
         h('button', { className: 'btn btn-plain', onClick: loadAllData }, 'Coba lagi')),
       !loaded ? loading && h('div', { style: styles.loadingState }, h(Loader2, { size: 28, className: 'spin' }), h('p', null, 'Memuat data...'))
         : h(React.Fragment, null,
-          activeTab === 'kasir' && h(KasirTab, { ...common, hasGudang, products, bundles, categories, cart, setCart, customerType, setCustomerType, oldBackend, reload: loadAllData }),
-          activeTab === 'stok' && h(StokTab, { ...common, hasGudang, products, photoProductIds, categories, bundles, onChange: loadAllData, role: auth.role }),
+          activeTab === 'kasir' && h(KasirTab, { ...common, photoOf, hasGudang, products, bundles, categories, cart, setCart, customerType, setCustomerType, oldBackend, reload: loadAllData }),
+          activeTab === 'stok' && h(StokTab, { ...common, photoOf, hasGudang, products, photoProductIds, categories, bundles, onChange: loadAllData, role: auth.role }),
           activeTab === 'penjualan' && h(SalesReportTab, { ...common, products, bundles, role: auth.role, canEdit: isAdmin, onStockChange: loadAllData }),
           activeTab === 'keuangan' && h(FinancialReportTab, { api, canEdit: isAdmin, isMobile, products, onStockChange: loadAllData }),
           activeTab === 'staff' && h(StaffTab, { api, showToast, me: auth.username }))),
@@ -770,10 +810,18 @@ function Stepper({ name, qty, onMinus, onPlus, plusDisabled }) {
     h('button', { onClick: onPlus, disabled: plusDisabled, 'aria-label': 'Tambah ' + name }, h(Plus, { size: 18 })));
 }
 
+// Foto produk. Tanpa foto: kotak abu-abu berisi huruf awal nama barang.
+function ProductThumb({ src, name, className, children }) {
+  const initials = String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  return h('span', { className: 'thumb ' + (className || '') + (src ? '' : ' no-photo'), 'aria-hidden': true },
+    src ? h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { className: 'thumb-initials' }, initials),
+    children);
+}
+
 // ===================================================================
 // KASIR
 // ===================================================================
-function KasirTab({ hasGudang, products, bundles, categories, cart, setCart, customerType, setCustomerType, api, reload, oldBackend, showToast, isMobile }) {
+function KasirTab({ photoOf, hasGudang, products, bundles, categories, cart, setCart, customerType, setCustomerType, api, reload, oldBackend, showToast, isMobile }) {
   const [search, setSearch] = useState('');
   const [quickInput, setQuickInput] = useState(null);
   const [filter, setFilter] = useState('all'); // all | bundle | CategoryID
@@ -784,6 +832,9 @@ function KasirTab({ hasGudang, products, bundles, categories, cart, setCart, cus
   const [pending, setPendingState] = useState(() => storage.get('pending'));
   const setPending = value => { storage.set('pending', value); setPendingState(value); };
   const [processing, setProcessing] = useState(false);
+  const [recognizing, setRecognizing] = useState(false);
+  const [photoPick, setPhotoPick] = useState(null); // { id, candidates } hasil foto yang tampil di form bayar
+  const photoInput = useRef(null);
   const cartInfo = useMemo(() => buildCart(cart, products, bundles, customerType), [cart, products, bundles, customerType]);
 
   const left = id => (Number(products.find(p => p.ProductID === id)?.Stock) || 0) - (cartInfo.needed[id] || 0);
@@ -829,6 +880,48 @@ function KasirTab({ hasGudang, products, bundles, categories, cart, setCart, cus
     setQuickInput(null);
     showToast('Barang ditambahkan ke keranjang');
   };
+  // Foto barang: produk paling cocok langsung masuk keranjang, lalu form bayar terbuka.
+  const takePhoto = async e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setRecognizing(true);
+    try {
+      const imageBase64 = await photoToJpeg(file);
+      const result = await api.callPost('recognizeProductPhoto', { mimeType: 'image/jpeg', imageBase64 });
+      const visible = products.filter(p => !isHiddenItem(p));
+      const candidates = [];
+      (result.matches || []).forEach(match => {
+        const found = products.find(p => p.ProductID === match.productId);
+        if (!found) return;
+        const key = quickDesignKey(found.ProductName);
+        [found, ...visible.filter(p => p !== found && quickDesignKey(p.ProductName) === key).sort((a, b) => byName(a.ProductName, b.ProductName))]
+          .forEach(p => { if (!isHiddenItem(p) && !candidates.includes(p.ProductID)) candidates.push(p.ProductID); });
+      });
+      const pick = candidates.find(id => left(id) > 0);
+      if (!candidates.length) { showToast('Tidak ada barang yang cocok. Cari manual di daftar.', 'error'); return; }
+      if (!pick) { showToast('Barang yang cocok stoknya habis.', 'error'); return; }
+      const product = products.find(p => p.ProductID === pick);
+      add({ type: 'product', id: pick, name: product.ProductName, item: product });
+      setPhotoPick({ id: pick, candidates });
+      setCartOpen(false); setPayOpen(true);
+    } catch (err) { if (!err.auth) showToast(err.message, 'error'); }
+    finally { setRecognizing(false); }
+  };
+  // Ganti produk hasil foto: satu barang yang tadi ditambahkan diganti barang lain.
+  const swapPick = id => {
+    if (!photoPick || id === photoPick.id) return;
+    if (left(id) <= 0) { showToast('Stok barang itu habis', 'error'); return; }
+    const oldId = photoPick.id;
+    setCart(prev => {
+      let next = prev.map(l => l.type === 'product' && l.id === oldId ? { ...l, qty: l.qty - 1 } : l).filter(l => l.qty > 0);
+      next = next.some(l => l.type === 'product' && l.id === id)
+        ? next.map(l => l.type === 'product' && l.id === id ? { ...l, qty: l.qty + 1 } : l)
+        : [...next, { key: newId(), type: 'product', id, qty: 1 }];
+      return next;
+    });
+    setPhotoPick(prev => ({ ...prev, id, candidates: prev.candidates.includes(id) ? prev.candidates : [...prev.candidates, id] }));
+  };
   const removeOne = (type, id) => setCart(prev => {
     const index = prev.map(l => l.type === type && l.id === id).lastIndexOf(true);
     if (index < 0) return prev;
@@ -840,7 +933,7 @@ function KasirTab({ hasGudang, products, bundles, categories, cart, setCart, cus
 
   const finish = (result, payload) => {
     setReceipt({ totalAmount: payload.data.expectedTotal, paymentMethod: payload.data.paymentMethod, customerType: payload.data.customerType, dateTime: new Date().toISOString(), ...result, lines: payload.lines, savedCart: payload.cart });
-    setPending(null); setPayOpen(false); setCartOpen(false); setCart([]); setCustomerType('umum');
+    setPending(null); setPayOpen(false); setPhotoPick(null); setCartOpen(false); setCart([]); setCustomerType('umum');
     reload();
   };
   const send = async payload => {
@@ -893,7 +986,8 @@ function KasirTab({ hasGudang, products, bundles, categories, cart, setCart, cus
     h('section', { 'aria-label': 'Daftar barang' },
       h('div', { className: 'quick-actions' },
         h('button', { className: 'btn btn-soft', onClick: () => setQuickInput('voice') }, '🎙️ Suara / teks'),
-        h('button', { className: 'btn btn-soft', onClick: () => setQuickInput('photo') }, '📷 Foto barang')),
+        h('button', { className: 'btn btn-soft', disabled: recognizing, onClick: () => photoInput.current?.click() }, '📷 Foto barang'),
+        h('input', { ref: photoInput, type: 'file', accept: 'image/*', capture: 'environment', hidden: true, 'aria-hidden': true, tabIndex: -1, onChange: takePhoto })),
       h('div', { className: 'search' }, h(Search, { size: 18, color: '#64748b' }),
         h('input', { type: 'search', placeholder: 'Cari barang...', 'aria-label': 'Cari barang', value: search, onChange: e => setSearch(e.target.value) })),
       h('div', { className: 'chips' }, [{ id: 'all', label: 'Semua' }, ...categories.filter(c => products.some(p => p.CategoryID === c.CategoryID && !isHiddenItem(p))).map(c => ({ id: c.CategoryID, label: c.CategoryName })), ...(bundles.some(b => !isHiddenItem(b)) ? [{ id: 'bundle', label: 'Paket' }] : [])]
@@ -905,9 +999,12 @@ function KasirTab({ hasGudang, products, bundles, categories, cart, setCart, cus
           const isProduct = entry.type === 'product';
           const rest = isProduct ? left(entry.id) : Math.min(...entry.item.components.map(c => Math.floor(left(c.productId) / (Number(c.qty) || 1))));
           const soldOut = isProduct && rest <= 0;
+          const photo = isProduct ? photoOf(entry.item) : entry.item.components.map(c => photoOf(products.find(p => p.ProductID === c.productId))).find(Boolean);
           return h('div', { key: entry.type + entry.id, className: 'card' + (qty ? ' picked' : '') + (soldOut && !qty ? ' empty' : '') },
             h('button', { className: 'card-main', onClick: () => add(entry), disabled: soldOut, 'aria-label': 'Tambah ' + entry.name + ' ke keranjang' },
-              !isProduct && h('span', { className: 'tag' }, 'Paket'),
+              h(ProductThumb, { src: photo, name: entry.name, className: 'card-photo' },
+                !isProduct && h('span', { className: 'tag' }, 'Paket'),
+                qty > 0 && h('span', { className: 'card-qty' }, qty + '×')),
               h('span', { className: 'card-name' }, entry.name),
               h('span', { className: 'card-price' }, formatRupiah(unitPriceOf(entry.item, entry.type, customerType))),
               h('span', { className: 'card-stock' + (rest <= 5 ? ' low' : '') }, isProduct ? (rest <= 0 ? (hasGudang && Number(entry.item.StockGudang) > 0 ? 'Habis · gudang ' + Number(entry.item.StockGudang) : 'Stok habis') : 'Sisa ' + rest) : rest > 0 ? 'Sisa ' + rest + ' paket' : 'Isi perlu diganti')),
@@ -925,7 +1022,9 @@ function KasirTab({ hasGudang, products, bundles, categories, cart, setCart, cus
     cartOpen && isMobile && h(Sheet, { title: 'Keranjang', onClose: () => setCartOpen(false), footer: h('div', { style: { width: '100%' } }, h(CartIssues, { cartInfo }),
       h('div', { className: 'total' }, h('span', null, 'Total'), h('strong', null, formatRupiah(cartInfo.total))),
       h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !canPay, onClick: openPay }, 'Bayar')) }, h(CartView, { ...cartProps, inSheet: true })),
-    payOpen && h(PaySheet, { cartInfo, customerType, processing, onPay: pay, onClose: processing ? null : () => setPayOpen(false) }),
+    payOpen && h(PaySheet, { cartInfo, customerType, processing, onPay: pay, onClose: processing ? null : () => { setPayOpen(false); setPhotoPick(null); },
+      photoPick: photoPick && { ...photoPick, products, photoOf, left, onSwap: swapPick } }),
+    recognizing && h(Sheet, { title: 'Mengenali foto' }, h('div', { style: { ...styles.loadingState, padding: '24px 0' } }, h(Loader2, { size: 28, className: 'spin' }), 'Mencari barang yang cocok...')),
     pending && !payOpen && !processing && h(Sheet, { title: 'Pembayaran belum pasti tersimpan' },
       h('p', { className: 'lead' }, 'Koneksi putus saat menyimpan pembayaran ', h('strong', null, formatRupiah(pending.data.expectedTotal)), '.'),
       h('p', { className: 'muted' }, 'Tekan "Kirim lagi". Kalau ternyata sudah tersimpan, transaksinya tidak akan dobel.'),
@@ -966,19 +1065,19 @@ function parseQuickLines(text) {
   }).filter(Boolean);
 }
 
-function photoToJpeg(file) {
+function photoToJpeg(file, maxSide = 1000, quality = .72) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) { reject(new Error('Pilih file gambar.')); return; }
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(img.width * scale));
       canvas.height = Math.max(1, Math.round(img.height * scale));
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg', .72).split(',')[1]);
+      resolve(canvas.toDataURL('image/jpeg', quality).split(',')[1]);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Foto tidak dapat dibaca.')); };
     img.src = url;
@@ -1086,7 +1185,39 @@ function CartView({ cartInfo, products, customerType, setCustomerType, left, add
 }
 
 // Satu klik Cash / QRIS langsung menyimpan. Uang diterima bersifat opsional.
-function PaySheet({ cartInfo, customerType, processing, onPay, onClose }) {
+// Produk hasil foto di atas form bayar. Sudah terpilih otomatis; bisa diganti kalau salah.
+function PhotoPickBox({ pick, customerType, disabled }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const { id, candidates, products, photoOf, left, onSwap } = pick;
+  const current = products.find(p => p.ProductID === id);
+  const term = search.trim().toLowerCase();
+  const options = term
+    ? products.filter(p => !isHiddenItem(p) && String(p.ProductName || '').toLowerCase().includes(term)).sort((a, b) => byName(a.ProductName, b.ProductName)).slice(0, 12)
+    : candidates.map(cid => products.find(p => p.ProductID === cid)).filter(Boolean);
+  const choose = cid => { onSwap(cid); setOpen(false); setSearch(''); };
+  if (!current) return null;
+  return h('div', { className: 'photo-pick' },
+    h('div', { className: 'photo-pick-current' },
+      h(ProductThumb, { src: photoOf(current), name: current.ProductName, className: 'pick-thumb' }),
+      h('div', { className: 'photo-pick-info' }, h('span', null, 'Terdeteksi dari foto'), h('strong', null, current.ProductName),
+        h('span', null, formatRupiah(unitPriceOf(current, 'product', customerType)))),
+      h('button', { className: 'btn btn-plain', disabled, 'aria-expanded': open, onClick: () => setOpen(!open) }, open ? 'Tutup' : 'Ganti produk')),
+    open && h('div', { className: 'photo-pick-options' },
+      h('div', { className: 'search', style: { marginBottom: 8 } }, h(Search, { size: 16, color: '#64748b' }),
+        h('input', { type: 'search', placeholder: 'Cari barang lain...', 'aria-label': 'Cari barang lain', value: search, onChange: e => setSearch(e.target.value) })),
+      options.length === 0 && h('p', { className: 'muted' }, 'Barang tidak ditemukan.'),
+      h('div', { className: 'pick-grid' }, options.map(p => {
+        const isCurrent = p.ProductID === id;
+        const rest = left(p.ProductID) + (isCurrent ? 1 : 0);
+        return h('button', { key: p.ProductID, className: 'pick-card', 'aria-pressed': isCurrent, disabled: disabled || (!isCurrent && rest <= 0), onClick: () => choose(p.ProductID) },
+          h(ProductThumb, { src: photoOf(p), name: p.ProductName, className: 'pick-card-photo' }),
+          h('span', { className: 'pick-card-name' }, p.ProductName),
+          h('span', { className: 'card-stock' + (rest <= 5 ? ' low' : '') }, rest <= 0 ? 'Stok habis' : 'Sisa ' + rest));
+      }))));
+}
+
+function PaySheet({ cartInfo, customerType, processing, onPay, onClose, photoPick }) {
   const [discountText, setDiscountText] = useState('');
   const discount = Number(discountText) || 0;
   const total = cartInfo.total - discount;
@@ -1097,6 +1228,7 @@ function PaySheet({ cartInfo, customerType, processing, onPay, onClose }) {
     .filter((n, i, all) => n > total && all.indexOf(n) === i).sort((a, b) => a - b).slice(0, 4);
   const short = cash > 0 && cash < total;
   return h(Sheet, { title: 'Pembayaran', onClose },
+    photoPick && h(PhotoPickBox, { pick: photoPick, customerType, disabled: processing }),
     h('div', { className: 'pay-total' }, h('span', null, 'Total' + (customerType === 'karyawan' ? ' · Harga Karyawan' : '')), h('strong', null, formatRupiah(Math.max(0, total)))),
     h('div', { className: 'pay-lines' }, cartInfo.lines.map(l => h('div', { key: l.key }, h('span', null, l.qty + '× ' + l.name), h('span', null, formatRupiah(l.subtotal))))),
     h('label', { className: 'field' }, 'Diskon khusus (potongan Rp)',
@@ -1154,7 +1286,7 @@ function ReceiptSheet({ receipt, onVoid, onClose }) {
 // ===================================================================
 // STOK
 // ===================================================================
-function StokTab({ hasGudang, products, photoProductIds, categories, bundles, api, onChange, showToast, role, isMobile }) {
+function StokTab({ photoOf, hasGudang, products, photoProductIds, categories, bundles, api, onChange, showToast, role, isMobile }) {
   const isAdmin = role === 'admin';
   const canStock = role !== 'guest';
   const [view, setView] = useState('produk');
@@ -1210,6 +1342,7 @@ function StokTab({ hasGudang, products, photoProductIds, categories, bundles, ap
     h('div', { className: 'stock-list' },
       list.length === 0 && h('div', { style: styles.emptyState }, filter === 'low' ? 'Semua stok aman.' : 'Barang tidak ditemukan.'),
       list.map(p => h('div', { key: p.ProductID, className: 'stock-row' },
+        h(ProductThumb, { src: photoOf(p), name: p.ProductName, className: 'stock-thumb' }),
         h('div', { className: 'stock-info' }, h('strong', null, p.ProductName),
           h('span', null, categoryName(p.CategoryID) + ' · Umum ' + formatRupiah(p.PriceUmum) + ' · Karyawan ' + formatRupiah(p.PriceKaryawan) + (photoKeys.has(quickDesignKey(p.ProductName)) ? ' · Foto siap' : ''))),
         h('div', { className: 'stock-nums' },
@@ -1220,13 +1353,13 @@ function StokTab({ hasGudang, products, photoProductIds, categories, bundles, ap
           isAdmin && h('button', { className: 'btn btn-plain', onClick: () => setPhotoProduct(p), 'aria-label': 'Unggah foto contoh ' + p.ProductName, title: 'Unggah atau ganti foto contoh' }, '📷 Foto'),
           isAdmin && h('button', { className: 'btn btn-plain btn-icon', onClick: () => setEditing(p), 'aria-label': 'Edit ' + p.ProductName, title: 'Edit' }, h(Edit2, { size: 16 })))))),
     productForm(),
-    photoProduct && h(PhotoReferenceSheet, { product: photoProduct, api, onClose: () => setPhotoProduct(null), onDone: () => { setPhotoProduct(null); showToast('Foto contoh tersimpan'); onChange(); } }),
+    photoProduct && h(PhotoReferenceSheet, { product: photoProduct, photo: photoOf(photoProduct), api, onClose: () => setPhotoProduct(null), onDone: () => { setPhotoProduct(null); showToast('Foto contoh tersimpan'); onChange(); } }),
     counting && h(CountSheet, { products: active, api, onClose: () => setCounting(false), onDone: message => { setCounting(false); showToast(message); onChange(); }, onUncertain: onChange }),
     moving && h(MoveSheet, { products: active, api, onClose: () => setMoving(false), onDone: message => { setMoving(false); showToast(message); onChange(); }, onUncertain: onChange }),
     showAddCategory && h(CategoryFormModal, { onClose: () => setShowAddCategory(false), onSubmit: async name => { if (await run('addCategory', { categoryName: name }, 'Kategori ditambahkan')) setShowAddCategory(false); } }));
 }
 
-function PhotoReferenceSheet({ product, api, onClose, onDone }) {
+function PhotoReferenceSheet({ product, photo, api, onClose, onDone }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const upload = async e => {
@@ -1235,13 +1368,18 @@ function PhotoReferenceSheet({ product, api, onClose, onDone }) {
     setSaving(true); setError('');
     try {
       const imageBase64 = await photoToJpeg(file);
-      await api.callPost('saveProductPhoto', { productId: product.ProductID, mimeType: 'image/jpeg', imageBase64 });
+      // Foto kecil untuk kartu kasir; diperkecil lagi kalau masih terlalu besar untuk satu sel Sheet.
+      let thumbBase64 = await photoToJpeg(file, 320, .7);
+      if (thumbBase64.length > 45000) thumbBase64 = await photoToJpeg(file, 240, .6);
+      await api.callPost('saveProductPhoto', { productId: product.ProductID, mimeType: 'image/jpeg', imageBase64, thumbBase64 });
       onDone();
     } catch (err) { setError(err.message); setSaving(false); e.target.value = ''; }
   };
   return h(Sheet, { title: 'Foto contoh', onClose: saving ? null : onClose },
-    h('p', { className: 'lead' }, product.ProductName),
-    h('p', { className: 'muted' }, 'Pilih satu foto desain yang jelas. Setelah dipilih, foto langsung diproses dan disimpan sebagai sidik visual. Untuk stiker dan pin dengan desain sama, cukup satu foto contoh.'),
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 } },
+      h(ProductThumb, { src: photo, name: product.ProductName, className: 'pick-thumb' }),
+      h('p', { className: 'lead', style: { margin: 0 } }, product.ProductName)),
+    h('p', { className: 'muted' }, 'Foto ini juga tampil di kartu kasir. Pilih satu foto desain yang jelas. Setelah dipilih, foto langsung diproses dan disimpan sebagai sidik visual. Untuk stiker dan pin dengan desain sama, cukup satu foto contoh.'),
     h('input', { className: 'input', type: 'file', accept: 'image/*', disabled: saving, 'aria-label': 'Pilih foto contoh produk', onChange: upload }),
     saving && h('p', { className: 'muted' }, 'Menyimpan foto contoh...'),
     error && h('div', { className: 'issue', role: 'alert' }, error));
