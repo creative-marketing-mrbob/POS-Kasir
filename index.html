@@ -108,6 +108,10 @@
   .order-line-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; } .order-line-btns { display: flex; gap: 8px; }
   .order-add { display: flex; gap: 8px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; } .order-add .btn { flex: 1; }
   .pick-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+  .pick-list .pick-grid { grid-template-columns: 1fr; max-height: 260px; }
+  .pick-list .pick-card { flex-direction: row; align-items: center; gap: 10px; padding: 6px 8px; }
+  .pick-list .pick-card-photo { width: 44px; height: 44px; aspect-ratio: auto; } .pick-list .pick-card-name { flex: 1; font-size: 13px; }
+  .pick-list .pick-card .card-stock { white-space: nowrap; font-size: 12px; }
   .stock-thumb { width: 44px; height: 44px; } .stock-thumb .thumb-initials { font-size: 15px; }
   .card-main:focus-visible { outline-offset: -3px; }
   .card-name { flex: 1; font-size: 14px; font-weight: 600; line-height: 1.35; } .card-price { font-size: 15px; font-weight: 700; color: var(--blue); }
@@ -992,7 +996,7 @@ function KasirTab({ photoOf, hasGudang, products, bundles, categories, cart, set
     finally { setProcessing(false); }
   };
 
-  const cartProps = { cartInfo, products, customerType, setCustomerType, left, add, removeOne, removeLine, swap, clearCart, catalogOf: l => ({ type: l.type, id: l.id, name: l.name, item: bundles.find(b => b.bundleId === l.id) }) };
+  const cartProps = { swapLine, photoOf, cartInfo, products, customerType, setCustomerType, left, add, removeOne, removeLine, swap, clearCart, catalogOf: l => ({ type: l.type, id: l.id, name: l.name, item: bundles.find(b => b.bundleId === l.id) }) };
   const canPay = cart.length > 0 && cartInfo.issues.length === 0;
   const openPay = () => { setCartOpen(false); setPayOpen(true); };
   return h('div', { className: 'kasir' + (isMobile && cart.length ? ' has-cart' : '') },
@@ -1175,9 +1179,33 @@ function CartIssues({ cartInfo }) {
   return cartInfo.issues.length > 0 && h('div', { className: 'issue', role: 'alert' }, 'Stok tidak cukup: ' + cartInfo.issues.join(', '));
 }
 
-function CartView({ cartInfo, products, customerType, setCustomerType, left, add, removeOne, removeLine, swap, clearCart, catalogOf, inSheet }) {
+// Pemilih barang: cari nama, atau pilih dari kandidat (varian desain yang sama). Dipakai untuk ganti dan tambah barang di keranjang.
+function ProductPicker({ title, products, candidates, photoOf, left, need, currentId, onChoose, onClose }) {
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const options = term
+    ? products.filter(p => !isHiddenItem(p) && String(p.ProductName || '').toLowerCase().includes(term)).sort((a, b) => byName(a.ProductName, b.ProductName)).slice(0, 12)
+    : candidates;
+  return h('div', { className: 'photo-pick-options pick-list', style: { marginTop: 10 } },
+    h('div', { className: 'pick-title' }, title, h('button', { className: 'btn btn-plain', onClick: onClose }, 'Tutup')),
+    h('div', { className: 'search', style: { marginBottom: 8 } }, h(Search, { size: 16, color: '#64748b' }),
+      h('input', { type: 'search', placeholder: 'Cari nama barang...', 'aria-label': 'Cari nama barang', value: search, onChange: e => setSearch(e.target.value), autoFocus: !candidates.length })),
+    options.length === 0 && h('p', { className: 'muted' }, term ? 'Barang tidak ditemukan.' : 'Ketik nama barang untuk mencari.'),
+    h('div', { className: 'pick-grid' }, options.map(p => {
+      const rest = left(p.ProductID);
+      const same = p.ProductID === currentId;
+      return h('button', { key: p.ProductID, className: 'pick-card', 'aria-pressed': same, disabled: same || rest < need, onClick: () => onChoose(p.ProductID) },
+        h(ProductThumb, { src: photoOf(p), name: p.ProductName, className: 'pick-card-photo' }),
+        h('span', { className: 'pick-card-name' }, p.ProductName),
+        h('span', { className: 'card-stock' + (rest <= 5 ? ' low' : '') }, rest <= 0 ? 'Stok habis' : 'Sisa ' + rest));
+    })));
+}
+
+function CartView({ swapLine, photoOf, cartInfo, products, customerType, setCustomerType, left, add, removeOne, removeLine, swap, clearCart, catalogOf, inSheet }) {
   const [editing, setEditing] = useState(null);
+  const [picker, setPicker] = useState(null); // { key } = ganti barang pada baris itu, { add: true } = tambah barang
   const options = [...products].sort((a, b) => byName(a.ProductName, b.ProductName));
+  const variantsOf = line => products.filter(p => !isHiddenItem(p) && p.ProductID !== line.id && quickDesignKey(p.ProductName) === quickDesignKey(line.name)).sort((a, b) => byName(a.ProductName, b.ProductName));
   return h(React.Fragment, null,
     !inSheet && h('div', { className: 'cart-head' }, h('h2', null, 'Keranjang'), cartInfo.count > 0 && h('button', { className: 'btn btn-plain', onClick: clearCart }, 'Kosongkan')),
     h('div', { className: 'segment', role: 'group', 'aria-label': 'Jenis harga' },
@@ -1190,16 +1218,23 @@ function CartView({ cartInfo, products, customerType, setCustomerType, left, add
           line.type === 'product' && !line.missing
             ? h(Stepper, { name: line.name, qty: line.qty, onMinus: () => removeOne('product', line.id), onPlus: () => add(catalogOf(line)), plusDisabled: left(line.id) <= 0 })
             : line.type === 'bundle' && !line.missing ? h('button', { className: 'btn btn-plain', 'aria-expanded': editing === line.key, onClick: () => setEditing(editing === line.key ? null : line.key) }, editing === line.key ? 'Selesai' : 'Ganti isi') : h('span'),
-          h('button', { className: 'btn btn-plain btn-icon', 'aria-label': 'Hapus ' + line.name, onClick: () => removeLine(line.key) }, h(Trash2, { size: 18 }))),
+          h('div', { className: 'order-line-btns' },
+            line.type === 'product' && !line.missing && h('button', { className: 'btn btn-plain', 'aria-expanded': picker?.key === line.key, onClick: () => setPicker(picker?.key === line.key ? null : { key: line.key }) }, 'Ganti'),
+            h('button', { className: 'btn btn-plain btn-icon', 'aria-label': 'Hapus ' + line.name, onClick: () => removeLine(line.key) }, h(Trash2, { size: 18 })))),
+        picker?.key === line.key && h(ProductPicker, { title: 'Ganti dengan:', products, candidates: variantsOf(line), photoOf, left, need: line.qty, currentId: line.id,
+          onChoose: id => { swapLine(line.key, id); setPicker(null); }, onClose: () => setPicker(null) }),
         line.type === 'bundle' && (editing === line.key
           ? line.components.map((comp, index) => h('label', { key: index, className: 'field' }, 'Isi ' + (index + 1) + ' ×' + comp.qty,
             h('select', { className: 'input', value: comp.productId, onChange: e => swap(line.key, index, e.target.value) },
               options.filter(p => p.ProductID === comp.productId || !isHiddenItem(p)).map(p => h('option', { key: p.ProductID, value: p.ProductID, disabled: p.ProductID !== comp.productId && left(p.ProductID) < comp.qty }, p.ProductName + ' (sisa ' + Math.max(0, left(p.ProductID)) + ')')))))
-          : h('div', { className: 'muted' }, bundleComponentsText(line, products)))))),
+          : h('div', { className: 'muted' }, bundleComponentsText(line, products))))),
+      h('div', { style: { margin: '10px 0 4px' } },
+      h('button', { className: 'btn btn-plain btn-block', 'aria-expanded': !!picker?.add, onClick: () => setPicker(picker?.add ? null : { add: true }) }, h(Plus, { size: 16 }), 'Tambah barang'),
+      picker?.add && h(ProductPicker, { title: 'Tambah barang:', products, candidates: [], photoOf, left, need: 1, currentId: null,
+        onChoose: id => { const p = products.find(x => x.ProductID === id); if (p) add({ type: 'product', id, name: p.ProductName, item: p }); setPicker(null); }, onClose: () => setPicker(null) }))),
     inSheet && cartInfo.count > 0 && h('button', { className: 'btn btn-plain', onClick: clearCart }, 'Kosongkan keranjang'));
 }
 
-// Satu klik Cash / QRIS langsung menyimpan. Uang diterima bersifat opsional.
 // Pesanan hasil foto, bisa diperiksa dan diubah di form bayar: ganti barang, ubah jumlah, hapus, tambah, atau foto lagi.
 function PhotoOrderEditor({ pick, cartInfo, disabled }) {
   const { products, photoOf, left, candidates, note, detected, onSwap, onAdd, onMinus, onPlus, onRemove, onPhoto } = pick;
@@ -1252,6 +1287,7 @@ function PhotoOrderEditor({ pick, cartInfo, disabled }) {
       }))));
 }
 
+// Satu klik Cash / QRIS langsung menyimpan. Uang diterima bersifat opsional.
 function PaySheet({ cartInfo, customerType, processing, onPay, onClose, photoPick }) {
   const [discountText, setDiscountText] = useState('');
   const discount = Number(discountText) || 0;
