@@ -99,6 +99,15 @@
   .pick-card[aria-pressed="true"] { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); } .pick-card:disabled { opacity: .5; cursor: not-allowed; }
   .pick-card-photo { width: 100%; aspect-ratio: 1 / 1; } .pick-card-photo .thumb-initials { font-size: 20px; }
   .pick-card-name { font-size: 12.5px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .order-line { padding: 10px 0; border-top: 1px solid var(--line); } .order-line:first-of-type { border-top: 0; padding-top: 4px; }
+  .order-line-top { display: flex; align-items: center; gap: 10px; }
+  .order-thumb { width: 48px; height: 48px; } .order-thumb .thumb-initials { font-size: 16px; }
+  .order-line-info { flex: 1; min-width: 0; } .order-line-info strong, .order-line-info span, .order-line-info em { display: block; line-height: 1.35; }
+  .order-line-info strong { font-size: 14px; } .order-line-info span { color: var(--muted); font-size: 12px; } .order-line-info em { color: var(--blue); font-size: 11.5px; font-style: normal; font-weight: 600; }
+  .order-line-sub { font-size: 14px; white-space: nowrap; }
+  .order-line-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; } .order-line-btns { display: flex; gap: 8px; }
+  .order-add { display: flex; gap: 8px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; } .order-add .btn { flex: 1; }
+  .pick-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
   .stock-thumb { width: 44px; height: 44px; } .stock-thumb .thumb-initials { font-size: 15px; }
   .card-main:focus-visible { outline-offset: -3px; }
   .card-name { flex: 1; font-size: 14px; font-weight: 600; line-height: 1.35; } .card-price { font-size: 15px; font-weight: 700; color: var(--blue); }
@@ -835,7 +844,7 @@ function KasirTab({ photoOf, hasGudang, products, bundles, categories, cart, set
   const setPending = value => { storage.set('pending', value); setPendingState(value); };
   const [processing, setProcessing] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
-  const [photoPick, setPhotoPick] = useState(null); // { id, candidates } hasil foto yang tampil di form bayar
+  const [photoPick, setPhotoPick] = useState(null); // { candidates, detected, note } hasil foto yang tampil di form bayar
   const photoInput = useRef(null);
   const cartInfo = useMemo(() => buildCart(cart, products, bundles, customerType), [cart, products, bundles, customerType]);
 
@@ -901,28 +910,30 @@ function KasirTab({ photoOf, hasGudang, products, bundles, categories, cart, set
           .forEach(p => { if (!isHiddenItem(p) && !candidates.includes(p.ProductID)) candidates.push(p.ProductID); });
       });
       const pick = candidates.find(id => left(id) > 0);
-      if (!candidates.length) { showToast('Tidak ada barang yang cocok. Cari manual di daftar.', 'error'); return; }
-      if (!pick) { showToast('Barang yang cocok stoknya habis.', 'error'); return; }
-      const product = products.find(p => p.ProductID === pick);
-      add({ type: 'product', id: pick, name: product.ProductName, item: product });
-      setPhotoPick({ id: pick, candidates });
+      if (pick) {
+        const product = products.find(p => p.ProductID === pick);
+        add({ type: 'product', id: pick, name: product.ProductName, item: product });
+      }
+      // Tidak terdeteksi pun form bayar tetap terbuka, supaya barangnya bisa dipilih manual di sana.
+      const note = pick ? '' : candidates.length ? 'Barang yang cocok stoknya habis. Pilih barang lain.' : 'Barang tidak terdeteksi dari foto. Cari dan pilih barangnya di bawah.';
+      setPhotoPick(prev => ({ candidates: [...new Set([...(prev?.candidates || []), ...candidates])], detected: pick || null, note }));
       setCartOpen(false); setPayOpen(true);
     } catch (err) { if (!err.auth) showToast(err.message, 'error'); }
     finally { setRecognizing(false); }
   };
-  // Ganti produk hasil foto: satu barang yang tadi ditambahkan diganti barang lain.
-  const swapPick = id => {
-    if (!photoPick || id === photoPick.id) return;
-    if (left(id) <= 0) { showToast('Stok barang itu habis', 'error'); return; }
-    const oldId = photoPick.id;
+  // Ganti barang pada satu baris pesanan dengan barang lain (jumlahnya ikut pindah).
+  const swapLine = (key, id) => {
+    const line = cart.find(l => l.key === key);
+    const target = products.find(p => p.ProductID === id);
+    if (!line || line.type !== 'product' || !target || id === line.id) return;
+    if (left(id) < line.qty) { showToast('Stok ' + target.ProductName + ' tidak cukup', 'error'); return; }
     setCart(prev => {
-      let next = prev.map(l => l.type === 'product' && l.id === oldId ? { ...l, qty: l.qty - 1 } : l).filter(l => l.qty > 0);
-      next = next.some(l => l.type === 'product' && l.id === id)
-        ? next.map(l => l.type === 'product' && l.id === id ? { ...l, qty: l.qty + 1 } : l)
-        : [...next, { key: newId(), type: 'product', id, qty: 1 }];
-      return next;
+      const moving = prev.find(l => l.key === key);
+      if (!moving) return prev;
+      const rest = prev.filter(l => l.key !== key);
+      const same = rest.find(l => l.type === 'product' && l.id === id);
+      return same ? rest.map(l => l === same ? { ...l, qty: l.qty + moving.qty } : l) : prev.map(l => l.key === key ? { ...l, id } : l);
     });
-    setPhotoPick(prev => ({ ...prev, id, candidates: prev.candidates.includes(id) ? prev.candidates : [...prev.candidates, id] }));
   };
   const removeOne = (type, id) => setCart(prev => {
     const index = prev.map(l => l.type === type && l.id === id).lastIndexOf(true);
@@ -1025,7 +1036,9 @@ function KasirTab({ photoOf, hasGudang, products, bundles, categories, cart, set
       h('div', { className: 'total' }, h('span', null, 'Total'), h('strong', null, formatRupiah(cartInfo.total))),
       h('button', { className: 'btn btn-primary btn-block btn-big', disabled: !canPay, onClick: openPay }, 'Bayar')) }, h(CartView, { ...cartProps, inSheet: true })),
     payOpen && h(PaySheet, { cartInfo, customerType, processing, onPay: pay, onClose: processing ? null : () => { setPayOpen(false); setPhotoPick(null); },
-      photoPick: photoPick && { ...photoPick, products, photoOf, left, onSwap: swapPick } }),
+      photoPick: photoPick && { ...photoPick, products, photoOf, left, onSwap: swapLine, onRemove: removeLine, onMinus: id => removeOne('product', id),
+        onPlus: p => add({ type: 'product', id: p.ProductID, name: p.ProductName, item: p }), onAdd: id => { const p = products.find(x => x.ProductID === id); if (p) add({ type: 'product', id, name: p.ProductName, item: p }); },
+        onPhoto: () => photoInput.current?.click() } }),
     recognizing && h(Sheet, { title: 'Mengenali foto' }, h('div', { style: { ...styles.loadingState, padding: '24px 0' } }, h(Loader2, { size: 28, className: 'spin' }), 'Mencari barang yang cocok...')),
     pending && !payOpen && !processing && h(Sheet, { title: 'Pembayaran belum pasti tersimpan' },
       h('p', { className: 'lead' }, 'Koneksi putus saat menyimpan pembayaran ', h('strong', null, formatRupiah(pending.data.expectedTotal)), '.'),
@@ -1187,32 +1200,52 @@ function CartView({ cartInfo, products, customerType, setCustomerType, left, add
 }
 
 // Satu klik Cash / QRIS langsung menyimpan. Uang diterima bersifat opsional.
-// Produk hasil foto di atas form bayar. Sudah terpilih otomatis; bisa diganti kalau salah.
-function PhotoPickBox({ pick, customerType, disabled }) {
-  const [open, setOpen] = useState(false);
+// Pesanan hasil foto, bisa diperiksa dan diubah di form bayar: ganti barang, ubah jumlah, hapus, tambah, atau foto lagi.
+function PhotoOrderEditor({ pick, cartInfo, disabled }) {
+  const { products, photoOf, left, candidates, note, detected, onSwap, onAdd, onMinus, onPlus, onRemove, onPhoto } = pick;
+  const [picker, setPicker] = useState(cartInfo.lines.length ? null : { mode: 'add' });
   const [search, setSearch] = useState('');
-  const { id, candidates, products, photoOf, left, onSwap } = pick;
-  const current = products.find(p => p.ProductID === id);
   const term = search.trim().toLowerCase();
+  const swapLineInfo = picker?.mode === 'swap' ? cartInfo.lines.find(l => l.key === picker.key) : null;
   const options = term
     ? products.filter(p => !isHiddenItem(p) && String(p.ProductName || '').toLowerCase().includes(term)).sort((a, b) => byName(a.ProductName, b.ProductName)).slice(0, 12)
-    : candidates.map(cid => products.find(p => p.ProductID === cid)).filter(Boolean);
-  const choose = cid => { onSwap(cid); setOpen(false); setSearch(''); };
-  if (!current) return null;
+    : candidates.map(id => products.find(p => p.ProductID === id)).filter(p => p && !isHiddenItem(p));
+  const close = () => { setPicker(null); setSearch(''); };
+  const choose = id => { if (picker.mode === 'swap') onSwap(picker.key, id); else onAdd(id); close(); };
+  const open = next => { setPicker(next); setSearch(''); };
   return h('div', { className: 'photo-pick' },
-    h('div', { className: 'photo-pick-current' },
-      h(ProductThumb, { src: photoOf(current), name: current.ProductName, className: 'pick-thumb' }),
-      h('div', { className: 'photo-pick-info' }, h('span', null, 'Terdeteksi dari foto'), h('strong', null, current.ProductName),
-        h('span', null, formatRupiah(unitPriceOf(current, 'product', customerType)))),
-      h('button', { className: 'btn btn-plain', disabled, 'aria-expanded': open, onClick: () => setOpen(!open) }, open ? 'Tutup' : 'Ganti produk')),
-    open && h('div', { className: 'photo-pick-options' },
+    h('p', { className: 'muted', style: { margin: '0 0 6px' } }, 'Periksa pesanan. Kalau ada yang salah atau belum terdeteksi, ganti, hapus, atau tambah barang di sini.'),
+    note && h('div', { className: 'issue', role: 'alert', style: { marginBottom: 8 } }, note),
+    cartInfo.lines.length === 0 && h('p', { className: 'muted' }, 'Belum ada barang di pesanan.'),
+    cartInfo.lines.map(line => {
+      const product = line.type === 'product' ? products.find(p => p.ProductID === line.id) : null;
+      return h('div', { key: line.key, className: 'order-line' },
+        h('div', { className: 'order-line-top' },
+          product && h(ProductThumb, { src: photoOf(product), name: line.name, className: 'order-thumb' }),
+          h('div', { className: 'order-line-info' }, h('strong', null, line.name),
+            h('span', null, formatRupiah(line.price) + (line.type === 'bundle' ? ' · Paket' : '')),
+            product && line.id === detected && h('em', null, 'Terdeteksi dari foto')),
+          h('strong', { className: 'order-line-sub' }, formatRupiah(line.subtotal))),
+        h('div', { className: 'order-line-actions' },
+          product ? h(Stepper, { name: line.name, qty: line.qty, onMinus: () => onMinus(line.id), onPlus: () => onPlus(product), plusDisabled: disabled || left(line.id) <= 0 }) : h('span', { className: 'muted', style: { margin: 0 } }, line.qty + '×'),
+          h('div', { className: 'order-line-btns' },
+            product && h('button', { className: 'btn btn-plain', disabled, 'aria-expanded': picker?.key === line.key, onClick: () => open({ mode: 'swap', key: line.key }) }, 'Ganti'),
+            h('button', { className: 'btn btn-plain btn-icon', disabled, 'aria-label': 'Hapus ' + line.name, onClick: () => onRemove(line.key) }, h(Trash2, { size: 18 })))));
+    }),
+    h('div', { className: 'order-add' },
+      h('button', { className: 'btn btn-plain', disabled, 'aria-expanded': picker?.mode === 'add', onClick: () => open({ mode: 'add' }) }, h(Plus, { size: 16 }), 'Tambah barang'),
+      h('button', { className: 'btn btn-plain', disabled, onClick: onPhoto }, '📷 Foto lagi')),
+    picker && h('div', { className: 'photo-pick-options' },
+      h('div', { className: 'pick-title' }, picker.mode === 'swap' ? 'Ganti "' + (swapLineInfo?.name || '') + '" dengan:' : 'Tambah barang:',
+        h('button', { className: 'btn btn-plain', onClick: close }, 'Tutup')),
       h('div', { className: 'search', style: { marginBottom: 8 } }, h(Search, { size: 16, color: '#64748b' }),
-        h('input', { type: 'search', placeholder: 'Cari barang lain...', 'aria-label': 'Cari barang lain', value: search, onChange: e => setSearch(e.target.value) })),
-      options.length === 0 && h('p', { className: 'muted' }, 'Barang tidak ditemukan.'),
+        h('input', { type: 'search', placeholder: 'Cari nama barang...', 'aria-label': 'Cari nama barang', value: search, onChange: e => setSearch(e.target.value) })),
+      options.length === 0 && h('p', { className: 'muted' }, term ? 'Barang tidak ditemukan.' : 'Ketik nama barang untuk mencari.'),
       h('div', { className: 'pick-grid' }, options.map(p => {
-        const isCurrent = p.ProductID === id;
-        const rest = left(p.ProductID) + (isCurrent ? 1 : 0);
-        return h('button', { key: p.ProductID, className: 'pick-card', 'aria-pressed': isCurrent, disabled: disabled || (!isCurrent && rest <= 0), onClick: () => choose(p.ProductID) },
+        const need = swapLineInfo ? swapLineInfo.qty : 1;
+        const rest = left(p.ProductID);
+        const same = swapLineInfo && swapLineInfo.id === p.ProductID;
+        return h('button', { key: p.ProductID, className: 'pick-card', 'aria-pressed': !!same, disabled: disabled || same || rest < need, onClick: () => choose(p.ProductID) },
           h(ProductThumb, { src: photoOf(p), name: p.ProductName, className: 'pick-card-photo' }),
           h('span', { className: 'pick-card-name' }, p.ProductName),
           h('span', { className: 'card-stock' + (rest <= 5 ? ' low' : '') }, rest <= 0 ? 'Stok habis' : 'Sisa ' + rest));
@@ -1229,10 +1262,12 @@ function PaySheet({ cartInfo, customerType, processing, onPay, onClose, photoPic
   const notes = [5000, 10000, 20000, 50000, 100000].map(n => Math.ceil(total / n) * n).concat([50000, 100000])
     .filter((n, i, all) => n > total && all.indexOf(n) === i).sort((a, b) => a - b).slice(0, 4);
   const short = cash > 0 && cash < total;
+  const blocked = cartInfo.lines.length === 0 || cartInfo.issues.length > 0; // pesanan kosong atau stok kurang tidak boleh dibayar
   return h(Sheet, { title: 'Pembayaran', onClose },
-    photoPick && h(PhotoPickBox, { pick: photoPick, customerType, disabled: processing }),
+    photoPick && h(PhotoOrderEditor, { pick: photoPick, cartInfo, disabled: processing }),
     h('div', { className: 'pay-total' }, h('span', null, 'Total' + (customerType === 'karyawan' ? ' · Harga Karyawan' : '')), h('strong', null, formatRupiah(Math.max(0, total)))),
-    h('div', { className: 'pay-lines' }, cartInfo.lines.map(l => h('div', { key: l.key }, h('span', null, l.qty + '× ' + l.name), h('span', null, formatRupiah(l.subtotal))))),
+    !photoPick && h('div', { className: 'pay-lines' }, cartInfo.lines.map(l => h('div', { key: l.key }, h('span', null, l.qty + '× ' + l.name), h('span', null, formatRupiah(l.subtotal))))),
+    cartInfo.issues.length > 0 && h('div', { className: 'issue', role: 'alert' }, 'Stok tidak cukup: ' + cartInfo.issues.join(', ')),
     h('label', { className: 'field' }, 'Diskon khusus (potongan Rp)',
       h('input', { className: 'input', inputMode: 'numeric', value: discountText ? discount.toLocaleString('id-ID') : '', placeholder: '0', onChange: e => setDiscountText(e.target.value.replace(/\D/g, '').slice(0, 10)) })),
     discount > 0 && h('div', { className: 'pay-lines' }, h('div', null, h('span', null, 'Subtotal'), h('span', null, formatRupiah(cartInfo.total))), h('div', null, h('span', null, 'Diskon'), h('span', null, '−' + formatRupiah(discount)))),
@@ -1244,8 +1279,8 @@ function PaySheet({ cartInfo, customerType, processing, onPay, onClose, photoPic
     h('input', { className: 'input', inputMode: 'numeric', placeholder: 'Atau ketik jumlah lain', 'aria-label': 'Uang tunai diterima', value: received ? Number(received).toLocaleString('id-ID') : '', onChange: e => setReceived(e.target.value.replace(/\D/g, '').slice(0, 10)) }),
     cash > 0 && h('div', { className: 'change' + (short ? ' short' : ''), role: 'status' }, h('span', null, short ? 'Uang kurang' : 'Kembalian'), h('strong', null, formatRupiah(Math.abs(cash - total)))),
     h('div', { className: 'pay-buttons' },
-      h('button', { className: 'btn btn-primary btn-pay', disabled: processing || short || invalidDiscount, onClick: () => onPay('cash', cash || total, discount) }, processing ? 'Menyimpan...' : 'Cash', !processing && h('small', null, cash > total ? 'Kembali ' + formatRupiah(cash - total) : 'Uang pas')),
-      h('button', { className: 'btn btn-teal btn-pay', disabled: processing || invalidDiscount, onClick: () => onPay('qris_merchandise', 0, discount) }, processing ? 'Menyimpan...' : 'QRIS', !processing && h('small', null, 'Merchandise'))));
+      h('button', { className: 'btn btn-primary btn-pay', disabled: processing || short || invalidDiscount || blocked, onClick: () => onPay('cash', cash || total, discount) }, processing ? 'Menyimpan...' : 'Cash', !processing && h('small', null, cash > total ? 'Kembali ' + formatRupiah(cash - total) : 'Uang pas')),
+      h('button', { className: 'btn btn-teal btn-pay', disabled: processing || invalidDiscount || blocked, onClick: () => onPay('qris_merchandise', 0, discount) }, processing ? 'Menyimpan...' : 'QRIS', !processing && h('small', null, 'Merchandise'))));
 }
 
 // ===================================================================
