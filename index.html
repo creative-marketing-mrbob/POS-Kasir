@@ -872,7 +872,7 @@ function KasirTab({ photoOf, hasGudang, products, bundles, categories, cart, set
       setCart(prev => [...prev, { key: newId(), type: 'bundle', id: entry.id, qty: 1, components: entry.item.components.map(c => ({ productId: c.productId, qty: Number(c.qty) || 1 })) }]);
     }
   };
-  const addQuickItems = items => {
+  const addQuickItems = (items, keepOpen = false) => {
     const added = {};
     const needed = { ...cartInfo.needed };
     for (const item of items) {
@@ -892,7 +892,7 @@ function KasirTab({ photoOf, hasGudang, products, bundles, categories, cart, set
       });
       return next;
     });
-    setQuickInput(null);
+    if (!keepOpen) setQuickInput(null);
     showToast('Barang ditambahkan ke keranjang');
   };
   // Foto barang: produk paling cocok langsung masuk keranjang, lalu form bayar terbuka.
@@ -1084,6 +1084,21 @@ function parseQuickLines(text) {
   }).filter(Boolean);
 }
 
+function voiceProduct(query, products) {
+  const words = quickTokens(query);
+  if (!words.length) return null;
+  const variant = /\b(stiker|sticker)\b/i.test(query) ? 'stiker'
+    : /\bpin\b/i.test(query) ? 'pin' : '';
+  const candidates = products.filter(p => !isHiddenItem(p)).filter(p => {
+    const name = String(p.ProductName || '').toLowerCase();
+    const sameVariant = !variant || (variant === 'stiker' ? /\b(stiker|sticker)\b/.test(name) : /\bpin\b/.test(name));
+    return sameVariant && words.every(word => quickTokens(name).includes(word));
+  });
+  const exact = candidates.filter(p => quickTokens(p.ProductName).join(' ') === words.join(' '));
+  const matches = exact.length ? exact : candidates;
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function photoToJpeg(file, maxSide = 1000, quality = .72) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) { reject(new Error('Pilih file gambar.')); return; }
@@ -1110,17 +1125,34 @@ function QuickInputSheet({ mode, products, api, onAdd, onClose }) {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState('');
   const [photoIds, setPhotoIds] = useState([]);
+  const [voiceStatus, setVoiceStatus] = useState('');
   const recognition = useRef(null);
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   useEffect(() => () => recognition.current?.abort(), []);
   const stop = () => { recognition.current?.stop(); setListening(false); };
   const start = () => {
     if (!Speech) { setError('Pengenalan suara tidak tersedia di browser ini. Ketik pesanan di bawah.'); return; }
-    setError('');
+    setError(''); setVoiceStatus(''); setLines([]);
     const rec = new Speech();
-    rec.lang = 'id-ID'; rec.continuous = false; rec.interimResults = false;
-    rec.onresult = e => setTranscript(prev => (prev ? prev + ', ' : '') + e.results[0][0].transcript);
-    rec.onerror = e => { setError('Mikrofon gagal: ' + e.error + '. Ketik pesanan jika perlu.'); setListening(false); };
+    let handled = false;
+    rec.lang = 'id-ID'; rec.continuous = false; rec.interimResults = true;
+    rec.onresult = e => {
+      const heard = Array.from(e.results).map(result => result[0]?.transcript || '').join(' ').trim();
+      setTranscript(heard);
+      if (!handled && Array.from(e.results).some(result => result.isFinal)) {
+        handled = true;
+        const parsed = parseQuickLines(heard);
+        const resolved = parsed.map(line => ({ ...line, id: voiceProduct(line.query, products)?.ProductID || '' }));
+        if (resolved.length && resolved.every(line => line.id)) {
+          try { onAdd(resolved, true); setVoiceStatus('Masuk keranjang: ' + resolved.map(line => line.query + ' ' + line.qty).join(', ')); setLines([]); }
+          catch (err) { setError(err.message); setLines(resolved); }
+        } else {
+          setLines(resolved);
+          setError('Barang belum jelas. Pilih barang dari hasil di bawah.');
+        }
+      }
+    };
+    rec.onerror = e => { setError(e.error === 'not-allowed' ? 'Izin mikrofon ditolak. Izinkan mikrofon di browser, lalu coba lagi.' : 'Mikrofon gagal (' + e.error + '). Ketik pesanan jika perlu.'); setListening(false); };
     rec.onend = () => setListening(false);
     recognition.current = rec;
     try { rec.start(); setListening(true); } catch (e) { setError('Mikrofon tidak dapat dimulai.'); }
@@ -1128,7 +1160,7 @@ function QuickInputSheet({ mode, products, api, onAdd, onClose }) {
   const analyze = () => {
     const parsed = parseQuickLines(transcript);
     if (!parsed.length) { setError('Isi pesanan dulu.'); return; }
-    setLines(parsed); setError('');
+    setLines(parsed.map(line => ({ ...line, id: voiceProduct(line.query, products)?.ProductID || '' }))); setError(''); setVoiceStatus('');
   };
   const takePhoto = async e => {
     const file = e.target.files?.[0];
@@ -1153,10 +1185,11 @@ function QuickInputSheet({ mode, products, api, onAdd, onClose }) {
   return h(Sheet, { title: mode === 'voice' ? 'Input suara / teks' : 'Cari lewat foto', onClose: busy ? null : () => { stop(); onClose(); },
     footer: lines.length ? h('button', { className: 'btn btn-primary btn-block btn-big', disabled: busy || lines.some(l => !l.id), onClick: add }, 'Tambahkan ke keranjang') : null },
     mode === 'voice' ? h(React.Fragment, null,
-      h('p', { className: 'muted' }, 'Contoh: “stiker for real 10, pin akrilik for real 5”. Periksa varian sebelum menambahkan.'),
+      h('p', { className: 'muted' }, 'Contoh: “stiker into me 1”. Barang yang cocok langsung masuk keranjang.'),
       h('button', { className: 'btn btn-soft btn-block', onClick: listening ? stop : start }, listening ? 'Berhenti merekam' : '🎙️ Mulai bicara'),
       h('label', { className: 'field', style: { marginTop: 12 } }, 'Hasil suara atau ketik pesanan',
-        h('textarea', { className: 'input', rows: 3, value: transcript, onChange: e => setTranscript(e.target.value) })),
+        h('textarea', { className: 'input', rows: 3, value: transcript, onChange: e => { setTranscript(e.target.value); setLines([]); setVoiceStatus(''); } })),
+      voiceStatus && h('div', { className: 'login-note', role: 'status' }, voiceStatus),
       h('button', { className: 'btn btn-plain btn-block', onClick: analyze }, 'Cari barang'))
       : h(React.Fragment, null,
         h('p', { className: 'muted' }, 'Foto satu desain barang. Admin perlu mengunggah foto contoh di Stok terlebih dahulu. Pilih bentuk dan ukurannya setelah hasil muncul.'),
