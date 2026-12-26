@@ -1056,7 +1056,7 @@ function KasirTab({ photoOf, hasGudang, products, bundles, categories, cart, set
 
 function quickTokens(value) {
   const variants = new Set(['sticker', 'stiker', 'pin', 'akrilik', 'acrylic', 'kaos', 'baju', 'shirt', 'tshirt', 'ukuran', 'size', 'pcs', 'buah', 'biji', 'yang', 'dan']);
-  return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(t => t && !variants.has(t) && !/^\d+$/.test(t));
+  return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(t => t && !variants.has(t));
 }
 
 function spokenProductName(value) {
@@ -1064,8 +1064,10 @@ function spokenProductName(value) {
 }
 
 function quickVariantMatches(query, name) {
-  if (/\b(stiker|sticker)\b/i.test(query)) return /\b(stiker|sticker)\b/i.test(name);
-  if (/\bpin\b/i.test(query)) return /\bpin\b/i.test(name);
+  if (/\b(stiker|sticker)\b/i.test(query) && !/\b(stiker|sticker)\b/i.test(name)) return false;
+  if (/\bpin\b/i.test(query) && !/\bpin\b/i.test(name)) return false;
+  if (/\b(kaos|baju|shirt|tshirt)\b/i.test(query) && !/\b(kaos|baju|shirt|tshirt)\b/i.test(name)) return false;
+  if (/\b(akrilik|acrylic)\b/i.test(query) && !/\b(akrilik|acrylic)\b/i.test(name)) return false;
   return true;
 }
 
@@ -1090,11 +1092,19 @@ function quickMatchScore(query, name) {
   return quickSimilarity(words.join(''), nameWords.join(''));
 }
 
+function quickSoundKey(value) {
+  return quickTokens(value).join('').replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/ea|ee|ie|y/g, 'i').replace(/oo/g, 'u').replace(/d/g, 't');
+}
+
+function quickSpokenScore(query, name) {
+  const direct = quickMatchScore(query, name);
+  if (direct >= .85 || !quickVariantMatches(query, name)) return direct;
+  return Math.max(direct, quickMatchScore(spokenProductName(query), name), quickSimilarity(quickSoundKey(query), quickSoundKey(name)) * .95);
+}
+
 function quickCandidates(query, products) {
   if (!quickTokens(query).length) return products.filter(p => !isHiddenItem(p)).slice(0, 30);
-  const ranked = products.filter(p => !isHiddenItem(p)).map(p => ({ p, score: quickMatchScore(query, p.ProductName) }));
-  const direct = ranked.filter(x => x.score >= .7);
-  const matches = direct.length ? direct : products.filter(p => !isHiddenItem(p)).map(p => ({ p, score: quickMatchScore(spokenProductName(query), p.ProductName) })).filter(x => x.score >= .55);
+  const matches = products.filter(p => !isHiddenItem(p)).map(p => ({ p, score: quickSpokenScore(query, p.ProductName) })).filter(x => x.score >= .55);
   return matches.sort((a, b) => b.score - a.score || byName(a.p.ProductName, b.p.ProductName)).slice(0, 30).map(x => x.p);
 }
 
@@ -1102,23 +1112,24 @@ function quickDesignKey(name) {
   return quickTokens(name).filter(t => !/^(xs|s|m|l|xl|xxl|xxxl)$/.test(t)).join(' ');
 }
 
-function parseQuickLines(text) {
+function parseQuickLines(text, products = []) {
   return String(text).split(/\n|,|;|\s+&\s+|\s+dan\s+|\s+(?=(?:stiker|sticker|pin|kaos|baju)\b)/i).map(part => {
     const raw = part.trim();
     if (!raw) return null;
     const match = raw.match(/(?:^|\s)(\d{1,3}|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas)(?:\s*(?:pcs|buah|biji))?$/i);
     const qtyWords = { satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9, sepuluh: 10, sebelas: 11 };
-    const qty = match ? (qtyWords[match[1].toLowerCase()] || Number(match[1])) : 1;
-    const query = match ? raw.replace(match[0], ' ').trim() : raw;
+    const isProductName = products.some(p => !isHiddenItem(p) && quickVariantMatches(raw, p.ProductName) && quickTokens(raw).join(' ') === quickTokens(p.ProductName).join(' '));
+    const useQty = match && !isProductName;
+    const qty = useQty ? (qtyWords[match[1].toLowerCase()] || Number(match[1])) : 1;
+    const query = useQty ? raw.replace(match[0], ' ').trim() : raw;
     return { key: newId(), query, qty, id: '' };
   }).filter(Boolean);
 }
 
 function voiceProduct(query, products) {
-  const rank = text => products.filter(p => !isHiddenItem(p)).map(p => ({ p, score: quickMatchScore(text, p.ProductName) })).sort((a, b) => b.score - a.score);
-  let matches = rank(query);
-  if (!matches.length || matches[0].score < .82) matches = rank(spokenProductName(query));
-  return matches[0]?.score >= .82 && matches[0].score - (matches[1]?.score || 0) >= .2 ? matches[0].p : null;
+  const matches = products.filter(p => !isHiddenItem(p)).map(p => ({ p, score: quickSpokenScore(query, p.ProductName) })).sort((a, b) => b.score - a.score);
+  if (matches[0]?.score === 1 && (matches[1]?.score || 0) < 1) return matches[0].p;
+  return matches[0]?.score >= .85 && matches[0].score - (matches[1]?.score || 0) >= .2 ? matches[0].p : null;
 }
 
 function photoToJpeg(file, maxSide = 1000, quality = .72) {
@@ -1158,20 +1169,27 @@ function QuickInputSheet({ mode, products, api, onAdd, onClose }) {
     const rec = new Speech();
     let heard = '';
     let hasFinal = false;
-    rec.lang = 'id-ID'; rec.continuous = false; rec.interimResults = true;
+    let alternatives = [];
+    rec.lang = 'id-ID'; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 5;
     rec.onresult = e => {
-      heard = Array.from(e.results).map(result => result[0]?.transcript || '').join(' ').trim();
-      hasFinal = hasFinal || Array.from(e.results).some(result => result.isFinal);
+      const results = Array.from(e.results);
+      heard = results.map(result => result[0]?.transcript || '').join(' ').trim();
+      alternatives = Array.from({ length: Math.max(...results.map(result => result.length)) }, (_, index) =>
+        results.map(result => (result[index] || result[0])?.transcript || '').join(' ').trim()).filter(Boolean);
+      hasFinal = hasFinal || results.some(result => result.isFinal);
       setTranscript(heard);
     };
     rec.onerror = e => { setError(e.error === 'not-allowed' ? 'Izin mikrofon ditolak. Izinkan mikrofon di browser, lalu coba lagi.' : 'Mikrofon gagal (' + e.error + '). Ketik pesanan jika perlu.'); setListening(false); };
     rec.onend = () => {
       setListening(false);
       if (!hasFinal || !heard) return;
-      const parsed = parseQuickLines(heard);
-      const resolved = parsed.map(line => ({ ...line, id: voiceProduct(line.query, products)?.ProductID || '' }));
+      const options = [heard, ...alternatives.filter(text => text !== heard)];
+      const choices = options.map(text => ({ text, lines: parseQuickLines(text, products).map(line => ({ ...line, id: voiceProduct(line.query, products)?.ProductID || '' })) }));
+      const choice = choices.find(option => option.lines.length && option.lines.every(line => line.id)) || choices[0];
+      const resolved = choice.lines;
+      if (choice.text !== heard) setTranscript(choice.text);
       if (resolved.length && resolved.every(line => line.id)) {
-        try { onAdd(resolved, true); setVoiceStatus('Masuk keranjang: ' + resolved.map(line => line.query + ' ' + line.qty).join(', ')); setLines([]); }
+        try { onAdd(resolved, true); setVoiceStatus('Masuk keranjang: ' + resolved.map(line => products.find(p => p.ProductID === line.id)?.ProductName + ' ×' + line.qty).join(', ')); setLines([]); }
         catch (err) { setError(err.message); setLines(resolved); }
       } else {
         setLines(resolved);
@@ -1182,7 +1200,7 @@ function QuickInputSheet({ mode, products, api, onAdd, onClose }) {
     try { rec.start(); setListening(true); } catch (e) { setError('Mikrofon tidak dapat dimulai.'); }
   };
   const analyze = () => {
-    const parsed = parseQuickLines(transcript);
+    const parsed = parseQuickLines(transcript, products);
     if (!parsed.length) { setError('Isi pesanan dulu.'); return; }
     setLines(parsed.map(line => ({ ...line, id: voiceProduct(line.query, products)?.ProductID || '' }))); setError(''); setVoiceStatus('');
   };
